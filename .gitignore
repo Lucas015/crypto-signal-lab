@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# cached market data — never commit vendor data
+data/cache/
+*.parquet
+
+# trained artefacts are built, not committed
+artifacts/
+*.joblib
+
+.DS_Store
+.ipynb_checkpoints/
+.env

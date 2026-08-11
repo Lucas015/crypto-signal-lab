@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev,data]"
+
+      - name: Lint
+        run: ruff check .
+
+      # The suite is offline by design — synthetic_ohlcv() stands in for market
+      # data, so CI never depends on an exchange being reachable.
+      - name: Test
+        run: pytest -q --cov=csl --cov-report=term-missing
+
+  leakage-gate:
+    # Split out so a leak shows up as its own red check rather than being buried
+    # in the test summary.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Causality and leakage checks
+        run: pytest -q tests/test_causality.py tests/test_leakage_report.py
