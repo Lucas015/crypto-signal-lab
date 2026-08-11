@@ -1,0 +1,181 @@
+/**
+ * Response types, mirroring `api/src/cslapi/schemas.py`.
+ *
+ * That file is the source of truth. It is also published as an OpenAPI schema at
+ * `${API_BASE}/openapi.json`, so these can be regenerated rather than maintained
+ * by hand if they ever start to drift:
+ *
+ *   npx openapi-typescript http://127.0.0.1:8000/openapi.json -o src/lib/api-schema.ts
+ *
+ * Kept hand-written for now because the surface is small and it avoids a codegen
+ * step that needs the API running at build time.
+ *
+ * Note the nullable numbers. Sharpe is undefined for a constant return series and
+ * ROC-AUC for a single-class fold; the API sends `null` rather than a misleading
+ * zero, so every consumer has to handle it.
+ */
+
+export interface Health {
+  status: string;
+  api_version: string;
+  core_version: string;
+  uptime_seconds: number;
+  live_feed_enabled: boolean;
+  live_feed_connected: boolean;
+}
+
+export interface StrategyInfo {
+  name: string;
+  interval: string;
+  is_fittable: boolean;
+  params: Record<string, unknown>;
+  summary: string | null;
+  /** True for the deliberately broken demonstration baseline. Label it, never hide it. */
+  leaks_by_design: boolean;
+}
+
+export interface SignalResponse {
+  product: string;
+  interval: string;
+  strategy: string;
+  /** Close timestamp of the bar this came from — not the time of the request. */
+  as_of: string;
+  bar_age_hours: number;
+  position: number;
+  probability: number | null;
+  direction: "long" | "flat";
+  /** Signed distance to the 10/60 crossover. Unlike `position`, this moves with price. */
+  sma_gap: number | null;
+  features: Record<string, number>;
+  trained_on_bars: number;
+  fitted_at: string;
+  disclaimer: string;
+}
+
+export interface FoldRow {
+  fold: number;
+  train_start: string;
+  train_end: string;
+  test_start: string;
+  test_end: string;
+  n_train: number;
+  n_test: number;
+  purged: number;
+  accuracy: number;
+  balanced_accuracy: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  roc_auc: number | null;
+}
+
+export interface EquityPoint {
+  timestamp: string;
+  equity: number;
+  benchmark_equity: number;
+  drawdown: number;
+  position: number;
+}
+
+export interface LeakageFinding {
+  check: string;
+  severity: "critical" | "warning" | "info";
+  message: string;
+}
+
+export interface LeakageReport {
+  passed: boolean;
+  findings: LeakageFinding[];
+}
+
+export type Stats = Record<string, number | null>;
+
+export interface BacktestResponse {
+  product: string;
+  interval: string;
+  strategy: string;
+  params: Record<string, unknown>;
+  label: string;
+  n_splits: number;
+  fee_bps: number;
+  slippage_bps: number;
+  execution_lag: number;
+  oos_start: string;
+  oos_end: string;
+  stats: Stats;
+  benchmark_stats: Stats;
+  oos_accuracy: number;
+  folds: FoldRow[];
+  equity: EquityPoint[];
+  leakage: LeakageReport;
+  computed_at: string;
+  cached: boolean;
+  disclaimer: string;
+}
+
+export interface ComparisonRow {
+  strategy: string;
+  sharpe: number;
+  cagr: number;
+  max_drawdown: number;
+  calmar: number;
+  n_trades: number;
+  exposure: number;
+  oos_accuracy: number | null;
+  excess_sharpe_vs_hold: number;
+  leakage_flagged: boolean;
+}
+
+export interface ComparisonResponse {
+  product: string;
+  interval: string;
+  n_splits: number;
+  fee_bps: number;
+  slippage_bps: number;
+  rows: ComparisonRow[];
+  computed_at: string;
+}
+
+// --- websocket messages ---------------------------------------------------
+
+export interface SnapshotMessage {
+  type: "snapshot";
+  product: string;
+  strategy: string;
+  signal_position: number;
+  signal_as_of: string;
+  bar_age_hours: number;
+  sma_gap: number | null;
+  probability: number | null;
+  feed_connected: boolean;
+  disclaimer: string;
+}
+
+export interface TickMessage {
+  type: "tick";
+  product: string;
+  price: number;
+  timestamp: string;
+  change_24h_pct: number | null;
+  /** Recomputed against the in-progress bar, so these DO move between bars. */
+  indicators: Record<string, number>;
+  /** Repeated from the last completed bar. Deliberately static — do not animate it. */
+  signal_position: number | null;
+  signal_as_of: string | null;
+}
+
+export interface HeartbeatMessage {
+  type: "heartbeat";
+  feed_connected: boolean;
+}
+
+export interface ErrorMessage {
+  type: "error";
+  message: string;
+}
+
+export type StreamMessage =
+  | SnapshotMessage
+  | TickMessage
+  | HeartbeatMessage
+  | ErrorMessage;

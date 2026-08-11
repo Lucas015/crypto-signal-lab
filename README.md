@@ -97,7 +97,7 @@ crypto-signal-lab/
 ├─ core/          the `csl` research library — features, labels, CV, backtest
 ├─ notebooks/     research writeups built on core
 ├─ api/           FastAPI service + live Coinbase feed
-└─ web/           Next.js single page (planned)
+└─ web/           Next.js single-page dashboard
 ```
 
 `core/` has no dependency on anything above it, which is the point: the research
@@ -105,11 +105,18 @@ harness has to be verifiable on its own, and the API is a thin layer over it rat
 than a second implementation. The comparison table the API serves is
 number-for-number the one in the notebook.
 
-See [api/README.md](api/README.md) for endpoints and configuration.
+See [api/README.md](api/README.md) for endpoints and [web/README.md](web/README.md)
+for the dashboard.
 
 ```bash
-cd api && csl-api --reload      # http://127.0.0.1:8000/docs
+cd api && csl-api           # http://127.0.0.1:8000/docs
+cd web && npm run dev       # http://localhost:3000
 ```
+
+The dashboard keeps live and per-bar information visibly separate: price and the
+distance-to-crossover meter move with every tick, while the signal is stamped with the
+bar it came from and does not track price. A dashboard that blurs those two implies a
+model is reacting when it is not.
 
 ## Install
 

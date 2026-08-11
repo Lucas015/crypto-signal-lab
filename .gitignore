@@ -23,10 +23,13 @@ htmlcov/
 # notebooks: keep the source, drop the run state
 .ipynb_checkpoints/
 
-# api / web (not yet present)
+# web
 node_modules/
 .next/
 out/
+next-env.d.ts.bak
+# TypeScript incremental build cache
+*.tsbuildinfo
 
 .DS_Store
 .env

@@ -1,0 +1,470 @@
+"use client";
+
+import { ago, dateTime, humanise, num, pct, pctPoints, shortDate, signed } from "@/lib/format";
+import type {
+  BacktestResponse,
+  ComparisonRow,
+  LeakageReport,
+  SignalResponse,
+} from "@/lib/types";
+import type { StreamState } from "@/lib/useStream";
+
+/* --- small pieces ------------------------------------------------------- */
+
+export function StatTile({
+  label,
+  value,
+  hint,
+  color,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  color?: string;
+}) {
+  return (
+    <div>
+      <div className="stat-label">{label}</div>
+      {/* The value wears ink, not the series colour — a coloured number beside a
+          coloured mark reads as decoration and hurts contrast. */}
+      <div className="stat-value" style={color ? { color } : undefined}>
+        {value}
+      </div>
+      {hint && <div className="tiny muted">{hint}</div>}
+    </div>
+  );
+}
+
+export function LeakBadge({ flagged }: { flagged: boolean }) {
+  // Status colour never travels alone: icon + label carry the meaning.
+  return flagged ? (
+    <span className="badge badge-critical" title="Leakage detected — see diagnostics">
+      ⚠ leaks
+    </span>
+  ) : (
+    <span className="badge badge-ok">✓ clean</span>
+  );
+}
+
+export function FeedStatus({ stream }: { stream: StreamState }) {
+  const live = stream.socketOpen && stream.feedConnected;
+  const label = !stream.socketOpen
+    ? "reconnecting"
+    : stream.feedConnected
+      ? "live"
+      : "feed down";
+  return (
+    <span className="badge" title={`socket ${stream.socketOpen ? "open" : "closed"}`}>
+      <span className={`dot ${live ? "dot-live" : stream.socketOpen ? "dot-down" : ""}`} />
+      {label}
+    </span>
+  );
+}
+
+/* --- live price --------------------------------------------------------- */
+
+export function LivePricePanel({
+  product,
+  stream,
+}: {
+  product: string;
+  stream: StreamState;
+}) {
+  const { price, previousPrice, change24h } = stream;
+  const direction =
+    price !== null && previousPrice !== null && price !== previousPrice
+      ? price > previousPrice
+        ? "up"
+        : "down"
+      : null;
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">{product} · live</span>
+        <FeedStatus stream={stream} />
+      </div>
+      <p className="card-sub">Streamed from the exchange, throttled to ~1/second.</p>
+
+      {price === null ? (
+        // Distinguish "no trade has arrived yet" from "the feed is broken" — both
+        // show no price, but only one of them is a problem.
+        <div className="hero-figure muted" style={{ fontSize: 22, fontWeight: 500 }}>
+          {stream.socketOpen ? "waiting for first trade…" : "connecting…"}
+        </div>
+      ) : (
+        <div
+          /* Keying on price restarts the flash animation on each change. The flash
+             is decoration; the number itself is the signal. */
+          key={price}
+          className={`hero-figure ${direction === "up" ? "flash-up" : direction === "down" ? "flash-down" : ""}`}
+        >
+          {price.toLocaleString(undefined, {
+            style: "currency",
+            currency: "USD",
+            maximumFractionDigits: 2,
+          })}
+        </div>
+      )}
+
+      <div className="small secondary" style={{ marginTop: 6 }}>
+        {change24h === null ? (
+          <span className="muted">
+            {price === null ? "The exchange publishes a tick on every trade." : "24h change unavailable"}
+          </span>
+        ) : (
+          <>
+            <strong className="tnum">{pctPoints(change24h)}</strong> over 24h
+          </>
+        )}
+        {stream.lastTickAt && (
+          <span className="muted"> · last tick {new Date(stream.lastTickAt).toLocaleTimeString()}</span>
+        )}
+      </div>
+
+      {stream.error && (
+        <div className="notice notice-critical small" style={{ marginTop: 12 }}>
+          {stream.error}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --- crossover meter ---------------------------------------------------- */
+
+/**
+ * The signed distance to the 10/60 moving-average crossover.
+ *
+ * This is the one number on the page that moves continuously, because it is
+ * recomputed from the live price against the in-progress bar. It is presented as a
+ * diverging meter — the quantity has a meaningful zero and a sign, which is exactly
+ * what diverging encoding is for.
+ */
+export function CrossoverMeter({ gap }: { gap: number | null }) {
+  const LIMIT = 0.06; // ±6%; beyond that the bar pins and the number carries it
+  const clamped = gap === null ? 0 : Math.max(-LIMIT, Math.min(LIMIT, gap));
+  const halfWidth = (Math.abs(clamped) / LIMIT) * 50;
+  const positive = (gap ?? 0) >= 0;
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">Distance to crossover</span>
+        <span className="badge">updates live</span>
+      </div>
+      <p className="card-sub">
+        (SMA10 − SMA60) / SMA60. Moves with every tick — unlike the signal below.
+      </p>
+
+      <div className="stat-value" style={{ marginBottom: 10 }}>
+        {gap === null ? "—" : signed(gap * 100, 3) + "%"}
+      </div>
+
+      <div
+        style={{
+          position: "relative",
+          height: 12,
+          background: "var(--diverge-mid)",
+          borderRadius: 6,
+          overflow: "hidden",
+        }}
+        role="img"
+        aria-label={`Distance to crossover: ${gap === null ? "unknown" : signed(gap * 100, 3) + " percent"}`}
+      >
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: positive ? "50%" : `${50 - halfWidth}%`,
+            width: `${halfWidth}%`,
+            background: positive ? "var(--diverge-pos)" : "var(--diverge-neg)",
+            borderRadius: 3,
+          }}
+        />
+        {/* Zero rule sits above the fill so the midpoint is always locatable */}
+        <div
+          style={{
+            position: "absolute",
+            left: "50%",
+            top: -2,
+            bottom: -2,
+            width: 2,
+            background: "var(--ink)",
+            transform: "translateX(-1px)",
+          }}
+        />
+      </div>
+
+      <div className="tiny muted" style={{ display: "flex", justifyContent: "space-between", marginTop: 5 }}>
+        <span>−6%</span>
+        <span>0</span>
+        <span>+6%</span>
+      </div>
+
+      <p className="small secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+        {gap === null
+          ? "Waiting for the first tick."
+          : positive
+            ? "Short average is above the long one."
+            : "Short average is below the long one."}
+      </p>
+    </div>
+  );
+}
+
+/* --- signal ------------------------------------------------------------- */
+
+/**
+ * The current target position.
+ *
+ * The staleness notice is not decoration and must not be removed: this signal is a
+ * statement about the last *completed* bar. On daily data it will not change until
+ * the next one closes, no matter how far the price moves. A dashboard that shows a
+ * position next to a live-flickering price, without saying which is which, invites
+ * exactly the wrong conclusion.
+ */
+export function SignalCard({
+  signal,
+  loading,
+  error,
+}: {
+  signal: SignalResponse | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  if (error) {
+    return (
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Signal</span>
+        </div>
+        <div className="notice notice-critical small">{error}</div>
+      </div>
+    );
+  }
+
+  if (loading || !signal) {
+    return (
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Signal</span>
+          <span className="badge">fitting…</span>
+        </div>
+        <p className="card-sub">Training on the full history — this takes a few seconds.</p>
+        <div className="skeleton" style={{ height: 30, width: "45%", marginBottom: 10 }} />
+        <div className="skeleton" style={{ height: 14, width: "70%" }} />
+      </div>
+    );
+  }
+
+  const long = signal.position > 0;
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">Signal · {signal.strategy}</span>
+        <span className="badge">{signal.interval} bars</span>
+      </div>
+      <p className="card-sub">Target position for the next bar, from a model fitted on all history.</p>
+
+      <div style={{ display: "flex", gap: 28, flexWrap: "wrap", marginBottom: 14 }}>
+        <StatTile
+          label="Direction"
+          value={signal.direction}
+          color={long ? "var(--series-1)" : undefined}
+        />
+        <StatTile
+          label="Position"
+          value={pct(signal.position, 1)}
+          hint={long ? "fraction of equity long" : "flat"}
+        />
+        <StatTile
+          label="P(up)"
+          value={signal.probability === null ? "—" : pct(signal.probability, 1)}
+          hint={signal.probability === null ? "rule-based, no probability" : undefined}
+        />
+      </div>
+
+      <div className="notice small">
+        <strong>As of {shortDate(signal.as_of)}</strong> · {ago(signal.bar_age_hours)}.
+        <br />
+        This is a statement about the last completed bar. It does <strong>not</strong> move
+        with the live price — only a new bar can change it.
+      </div>
+
+      <div className="tiny muted" style={{ marginTop: 10 }}>
+        Trained on {signal.trained_on_bars.toLocaleString()} labelled bars · fitted{" "}
+        {dateTime(signal.fitted_at)}
+      </div>
+    </div>
+  );
+}
+
+/* --- comparison --------------------------------------------------------- */
+
+const COLUMNS: { key: keyof ComparisonRow; digits: number; percent?: boolean }[] = [
+  { key: "sharpe", digits: 2 },
+  { key: "cagr", digits: 1, percent: true },
+  { key: "max_drawdown", digits: 1, percent: true },
+  { key: "calmar", digits: 2 },
+  { key: "n_trades", digits: 0 },
+  { key: "exposure", digits: 0, percent: true },
+  { key: "oos_accuracy", digits: 1, percent: true },
+];
+
+export function ComparisonTable({
+  rows,
+  colours,
+  loading,
+}: {
+  rows: ComparisonRow[] | null;
+  colours: Record<string, string>;
+  loading: boolean;
+}) {
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">Strategies, same folds and same costs</span>
+      </div>
+      <p className="card-sub">
+        Sorted by Sharpe. Buy-and-hold is always shown: a trend strategy in a bull market
+        beats zero without beating the asset.
+      </p>
+
+      {loading && !rows ? (
+        <div className="skeleton" style={{ height: 150 }} />
+      ) : !rows ? (
+        <div className="notice small">No results.</div>
+      ) : (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Strategy</th>
+                {COLUMNS.map((c) => (
+                  <th key={String(c.key)}>{humanise(String(c.key))}</th>
+                ))}
+                <th>Leakage</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const benchmark = row.strategy === "buy_and_hold";
+                return (
+                  <tr
+                    key={row.strategy}
+                    className={`${benchmark ? "is-benchmark" : ""} ${row.leakage_flagged ? "is-leaky" : ""}`}
+                  >
+                    <td className="name">
+                      <span
+                        className="swatch"
+                        style={{ background: colours[row.strategy] ?? "var(--reference)" }}
+                      />
+                      {row.strategy}
+                    </td>
+                    {COLUMNS.map((c) => {
+                      const value = row[c.key] as number | null;
+                      return (
+                        <td key={String(c.key)}>
+                          {c.percent ? pct(value, c.digits) : num(value, c.digits)}
+                        </td>
+                      );
+                    })}
+                    <td>{benchmark ? "—" : <LeakBadge flagged={row.leakage_flagged} />}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --- diagnostics -------------------------------------------------------- */
+
+export function DiagnosticsPanel({
+  report,
+  strategy,
+}: {
+  report: LeakageReport | null;
+  strategy: string;
+}) {
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">Leakage diagnostics</span>
+        {report && <LeakBadge flagged={!report.passed} />}
+      </div>
+      <p className="card-sub">
+        Automated checks on <span className="mono">{strategy}</span>: does the target resolve
+        after the features that predict it, and can any single feature reproduce it?
+      </p>
+
+      {!report ? (
+        <div className="skeleton" style={{ height: 60 }} />
+      ) : report.findings.length === 0 ? (
+        <div className="notice small">No findings.</div>
+      ) : (
+        <div style={{ display: "grid", gap: 8 }}>
+          {report.findings.map((finding, i) => (
+            <div
+              key={`${finding.check}-${i}`}
+              className={`notice small ${finding.severity === "critical" ? "notice-critical" : ""}`}
+            >
+              <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 3 }}>
+                <span
+                  className={`badge ${
+                    finding.severity === "critical"
+                      ? "badge-critical"
+                      : finding.severity === "warning"
+                        ? "badge-warning"
+                        : ""
+                  }`}
+                >
+                  {finding.severity}
+                </span>
+                <span className="mono tiny">{finding.check}</span>
+              </div>
+              {finding.message}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --- backtest summary --------------------------------------------------- */
+
+export function BacktestSummary({ backtest }: { backtest: BacktestResponse }) {
+  const purged = backtest.folds.map((f) => f.purged);
+  const purgeRange =
+    purged.length === 0
+      ? "—"
+      : Math.min(...purged) === Math.max(...purged)
+        ? `${purged[0]}`
+        : `${Math.min(...purged)}–${Math.max(...purged)}`;
+
+  return (
+    <div className="small secondary" style={{ display: "grid", gap: 3 }}>
+      <div>
+        <strong>{backtest.n_splits} folds</strong> · {backtest.equity.length.toLocaleString()}{" "}
+        out-of-sample bars · {shortDate(backtest.oos_start)} to {shortDate(backtest.oos_end)}
+      </div>
+      <div>
+        {purgeRange} samples purged per fold · execution lag {backtest.execution_lag} bar
+        {backtest.execution_lag === 1 ? "" : "s"} · {backtest.fee_bps} bps fee +{" "}
+        {backtest.slippage_bps} bps slippage per side
+      </div>
+      <div className="tiny muted">
+        Target: <span className="mono">{backtest.label}</span> · computed{" "}
+        {dateTime(backtest.computed_at)}
+        {backtest.cached && " · cached"}
+      </div>
+    </div>
+  );
+}

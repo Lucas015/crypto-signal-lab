@@ -75,6 +75,35 @@ jobs:
       - name: Test
         run: pytest -q
 
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Builds without the API running: the page fetches client-side, so nothing
+      # here needs a live backend.
+      - name: Build
+        run: npm run build
+
   leakage-gate:
     # Split out so a leak shows up as its own red check rather than being buried
     # in the test summary.
