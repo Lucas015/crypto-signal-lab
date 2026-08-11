@@ -131,16 +131,21 @@ jobs:
       - name: Stack comes up healthy
         # The live exchange feed is disabled: CI must not depend on Coinbase being
         # reachable, and the REST surface is what this step is checking.
+        # CSL_PORT is pinned rather than left to the default, so this step keeps
+        # working if the default ever moves.
+        env:
+          CSL_PORT: "3200"
+          CSL_ENABLE_LIVE_FEED: "false"
         run: |
-          CSL_ENABLE_LIVE_FEED=false docker compose up -d
+          docker compose up -d
           for i in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:8080/health > /dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:3200/health > /dev/null; then break; fi
             sleep 2
           done
-          curl -fsS http://127.0.0.1:8080/health
-          curl -fsS http://127.0.0.1:8080/api/products
-          curl -fsS http://127.0.0.1:8080/api/strategies > /dev/null
-          curl -fsS -o /dev/null -w 'dashboard %{http_code}\n' http://127.0.0.1:8080/
+          curl -fsS http://127.0.0.1:3200/health
+          curl -fsS http://127.0.0.1:3200/api/products
+          curl -fsS http://127.0.0.1:3200/api/strategies > /dev/null
+          curl -fsS -o /dev/null -w 'dashboard %{http_code}\n' http://127.0.0.1:3200/
           docker compose down
 
   leakage-gate:

@@ -8,7 +8,7 @@ See the [project README](../README.md) for what the research found, and
 ## Run it
 
 Easiest is `make up` from the repository root. nginx then serves this and the API on a
-single origin at <http://csl.local:8080>, which means no CORS and no environment
+single origin at <http://csl.local:3200>, which means no CORS and no environment
 variable to set.
 
 Natively the API has to be running first, since the browser talks to it directly.

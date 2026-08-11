@@ -11,7 +11,7 @@ The [project README](../README.md) covers what the research actually found.
 ## Run it
 
 Easiest is `make up` from the repository root, which starts this behind nginx alongside
-the dashboard and makes it reachable at <http://api.csl.local:8080/docs>. From there
+the dashboard and makes it reachable at <http://api.csl.local:3200/docs>. From there
 `make api-logs` tails it, `make api-bash` shells in, and `make test-api` runs the suite
 inside the container.
 

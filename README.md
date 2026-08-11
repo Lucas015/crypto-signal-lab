@@ -161,9 +161,22 @@ make up        # builds and starts the stack
 
 | What | Where |
 | --- | --- |
-| Dashboard | http://csl.local:8080 |
-| API docs | http://api.csl.local:8080/docs |
-| No hosts entry yet | http://127.0.0.1:8080 |
+| Dashboard | http://csl.local:3200 |
+| API docs | http://api.csl.local:3200/docs |
+| No hosts entry yet | http://127.0.0.1:3200 |
+
+Nothing else on your machine needs stopping to run this. The stack publishes exactly one
+port, and if 3200 is taken you can move it without touching anything else:
+
+```bash
+CSL_PORT=3300 make up          # once
+echo CSL_PORT=3300 >> .env     # or permanently
+```
+
+`make up` checks the port first and tells you what holds it, rather than letting Docker
+fail with `port is already allocated`. `make check-ports` runs that check on its own.
+Defaults are 3200 for the stack and 8889 for `make notebook`, both chosen because 8080 and
+8888 are the two ports a developer machine is most likely to have spoken for already.
 
 `make help` lists every target. The ones you will actually use:
 
@@ -171,7 +184,7 @@ make up        # builds and starts the stack
 make test        # core's 100 tests, api's 60, plus web typecheck and lint, in containers
 make logs        # tail the stack
 make demo        # print the comparison table from inside the container
-make notebook    # JupyterLab with csl installed, on :8888
+make notebook    # JupyterLab with csl installed, on :8889
 make down        # stop, keeping the market-data cache
 make clean       # stop and delete the cached data too
 ```

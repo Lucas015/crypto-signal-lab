@@ -10,9 +10,13 @@ Docker is the fastest way in, since it needs nothing installed on your machine:
 
 ```bash
 make hosts   # once, adds csl.local and api.csl.local to /etc/hosts
-make up      # http://csl.local:8080, or http://127.0.0.1:8080
+make up      # http://csl.local:3200, or http://127.0.0.1:3200
 make test    # core, api and web, all in containers
 ```
+
+The stack publishes one port, 3200 by default. If that clashes with something you already
+have running, move it with `CSL_PORT=3300 make up` or put `CSL_PORT=3300` in `.env`.
+Nothing else needs stopping.
 
 `make help` lists everything. If you are iterating, the native loop is quicker, because
 pytest and Next's hot reload both beat a rebuild:

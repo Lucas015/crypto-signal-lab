@@ -1,9 +1,18 @@
 COMPOSE = docker compose -f docker-compose.yml
 HOSTS   = csl.local api.csl.local
-URL     = http://csl.local:8080
+
+# Ports come from .env if present, so make and compose always agree on them.
+# Nothing here has to be stopped to run this stack: pick a free port instead.
+-include .env
+
+CSL_PORT          ?= 3200
+CSL_NOTEBOOK_PORT ?= 8889
+
+URL      = http://csl.local:$(CSL_PORT)
+API_URL  = http://api.csl.local:$(CSL_PORT)
 # Use 127.0.0.1, not localhost: macOS resolves localhost to ::1 first, and both
 # OrbStack and Docker Desktop reset IPv6-forwarded connections.
-FALLBACK = http://127.0.0.1:8080
+FALLBACK = http://127.0.0.1:$(CSL_PORT)
 
 .DEFAULT_GOAL := help
 
@@ -12,15 +21,36 @@ FALLBACK = http://127.0.0.1:8080
 # -------------------------------
 
 .PHONY: up
-up: ## Build if needed and start the whole stack
+up: check-ports ## Build if needed and start the whole stack
 	$(COMPOSE) up -d --build
 	@echo ""
 	@echo "  dashboard   $(URL)"
-	@echo "  api docs    http://api.csl.local:8080/docs"
+	@echo "  api docs    $(API_URL)/docs"
 	@echo "  no hosts entry yet?  $(FALLBACK)  (works without one)"
 	@echo ""
-	@echo "  First load fits the models — a few seconds, then cached."
+	@echo "  First load fits the models, which takes a few seconds, then it is cached."
 	@echo "  Run 'make hosts' once if csl.local does not resolve."
+
+.PHONY: check-ports
+check-ports: ## Report a port clash before docker does, with the fix
+	@if lsof -nP -iTCP:$(CSL_PORT) -sTCP:LISTEN >/dev/null 2>&1 \
+	   && ! $(COMPOSE) ps --format '{{.Ports}}' 2>/dev/null | grep -q ':$(CSL_PORT)->'; then \
+		echo ""; \
+		echo "  Port $(CSL_PORT) is already taken by something else:"; \
+		lsof -nP -iTCP:$(CSL_PORT) -sTCP:LISTEN 2>/dev/null \
+			| awk 'NR>1 {print "    " $$1 " (pid " $$2 ")"}' | sort -u; \
+		echo ""; \
+		echo "  Nothing needs stopping. Use a different port instead:"; \
+		echo ""; \
+		echo "      CSL_PORT=3300 make up"; \
+		echo ""; \
+		echo "  or write it once into .env so it sticks:"; \
+		echo ""; \
+		echo "      echo CSL_PORT=3300 >> .env"; \
+		echo ""; \
+		exit 1; \
+	fi
+	@echo "  port $(CSL_PORT) is available"
 
 .PHONY: down
 down: ## Stop the stack, keep the cached market data
@@ -123,10 +153,10 @@ demo: ## Print the strategy comparison table from inside the container
 # -------------------------------
 
 .PHONY: notebook
-notebook: ## Start JupyterLab with csl installed, at :8888 (no token)
+notebook: ## Start JupyterLab with csl installed (no token)
 	$(COMPOSE) --profile notebook up -d csl_notebook
 	@echo ""
-	@echo "  JupyterLab   http://localhost:8888/lab/tree/01-leakage-audit.ipynb"
+	@echo "  JupyterLab   http://127.0.0.1:$(CSL_NOTEBOOK_PORT)/lab/tree/01-leakage-audit.ipynb"
 	@echo "  Installing the plotting stack on first run takes a moment;"
 	@echo "  'make notebook-logs' to watch."
 
@@ -197,3 +227,5 @@ help: ## Show this help
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[1m%-16s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "  Start here:  make hosts && make up"
+	@echo "  Ports:       dashboard $(CSL_PORT), notebook $(CSL_NOTEBOOK_PORT)"
+	@echo "               override with CSL_PORT=3300 make up, or put it in .env"

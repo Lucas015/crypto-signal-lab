@@ -26,7 +26,9 @@ services:
       # Served same-origin behind nginx, so the browser never makes a
       # cross-origin request. Both hostnames are listed anyway for anyone
       # pointing a separate front end at api.csl.local directly.
-      CSL_CORS_ORIGINS: '["http://csl.local","http://localhost:8080","http://localhost:3000"]'
+      # Only consulted when something reaches the API cross-origin. The dashboard does
+      # not, since nginx serves both on one origin.
+      CSL_CORS_ORIGINS: '["http://csl.local","http://csl.local:${CSL_PORT:-3200}","http://127.0.0.1:${CSL_PORT:-3200}","http://localhost:3000"]'
     volumes:
       # Live-edit: the image installs both packages editable, so a change here
       # is picked up by --reload without a rebuild.
@@ -65,7 +67,10 @@ services:
     image: nginx:1.27-alpine
     container_name: csl_nginx
     ports:
-      - "8080:80"
+      # Configurable, because 8080 is the most contended port on a developer machine.
+      # Default 3200 sits in the same band as other local project proxies and was free
+      # here. Override with CSL_PORT in .env or on the command line.
+      - "${CSL_PORT:-3200}:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -85,7 +90,8 @@ services:
     container_name: csl_notebook
     working_dir: /app/notebooks
     ports:
-      - "8888:8888"
+      # 8889 rather than 8888, which any other Jupyter on the machine will already hold.
+      - "${CSL_NOTEBOOK_PORT:-8889}:8888"
     volumes:
       - ./core/src:/app/core/src
       - ./notebooks:/app/notebooks
