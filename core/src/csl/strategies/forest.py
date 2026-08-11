@@ -1,17 +1,20 @@
 """Random forest on a forward-looking direction label.
 
-The honest version of the exercise. Same model family as the textbook example,
-same feature vocabulary, but:
+The honest version of the exercise. Same model family as the original, same feature
+vocabulary, with four differences that account for most of the change in the result:
 
-* the target is the *future* return's sign, not the present crossover state,
-* small moves inside a configurable deadband are dropped rather than forced into
-  a class, because they are unprofitable after costs and only add label noise,
-* the position is sized from predicted probability, so a 0.51 forecast does not
-  produce the same bet as a 0.95 one,
-* scaling — where used — is fitted inside the fold, never on the full sample.
+* the target is the *future* return's sign rather than the present crossover state,
+* small moves inside a configurable deadband are dropped rather than forced into a
+  class, since they are unprofitable after costs and only add label noise,
+* the position is sized from predicted probability, so a 0.51 forecast does not produce
+  the same bet as a 0.95 one,
+* nothing is fitted outside a fold, scalers included.
 
-Expect out-of-sample accuracy in the low fifties. That is what this problem
-actually offers; a number in the nineties means the label leaked.
+Expect out-of-sample accuracy in the low fifties. That is what this problem actually
+offers, and a number in the nineties means the label leaked.
+
+`LeakyForestDemo` at the bottom of this module is the counterexample, kept deliberately
+broken so the repository can show the failure rather than assert it.
 """
 
 from __future__ import annotations
@@ -19,153 +22,78 @@ from __future__ import annotations
 from typing import Any
 
 import pandas as pd
+from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 
-from csl.features import build_features
-from csl.labels import LabelSet, forward_direction
-from csl.strategies.base import Strategy, register
+from csl.labels import LabelSet
+from csl.strategies.base import register
+from csl.strategies.sklearn_models import SklearnDirection
 
-__all__ = ["RandomForestDirection"]
+__all__ = ["LeakyForestDemo", "RandomForestDirection"]
 
 
 @register("rf_direction")
-class RandomForestDirection(Strategy):
+class RandomForestDirection(SklearnDirection):
     """Random forest predicting the sign of the forward return.
 
     Parameters
     ----------
     horizon:
-        Bars ahead the label looks. Longer horizons are easier to predict and
-        cheaper to trade, but hold risk longer.
+        Bars ahead the label looks. Longer horizons are easier to predict and cheaper to
+        trade, at the cost of holding risk for longer.
     deadband_bps:
-        Training bars whose forward move is smaller than this are dropped. The
-        default 20 bps is roughly one round trip at retail cost — below that, a
-        correct call still loses money.
+        Training bars whose forward move is smaller than this are dropped. The default of
+        20 bps is roughly one round trip at retail cost, and below that a correct call
+        still loses money.
     threshold:
-        Minimum predicted probability of "up" required to hold a position.
-        Raising it trades less often and pays less in fees.
+        Minimum predicted probability of "up" required to hold a position. Raising it
+        trades less often and pays less in fees.
     size_by_confidence:
-        When True, the position scales linearly from 0 at ``threshold`` to 1 at
-        certainty, instead of switching between 0 and 1. Reduces turnover and the
-        cost drag that comes with it.
+        Scale the position linearly from 0 at ``threshold`` to 1 at certainty rather than
+        switching between flat and fully long, which reduces turnover and the cost drag
+        that comes with it.
     n_estimators, max_depth, min_samples_leaf, max_features:
-        Passed to :class:`~sklearn.ensemble.RandomForestClassifier`. The defaults
-        are deliberately conservative — a deep forest on 1,500 noisy daily bars
-        memorises the training fold, and walk-forward evaluation will show it.
-    random_state:
-        Seeded so fold results are reproducible.
+        Passed through to :class:`~sklearn.ensemble.RandomForestClassifier`. The defaults
+        are deliberately conservative, because a deep forest on 1,500 noisy daily bars
+        memorises its training fold and walk-forward evaluation will say so.
 
     Notes
     -----
-    No feature scaling. Trees are invariant to monotone transforms of individual
-    features, so a scaler buys nothing here and is a standing leak risk if anyone
-    later fits it outside the fold.
+    No feature scaling, and ``needs_scaling`` stays False. Trees are invariant to
+    monotone transforms of individual features, so a scaler buys nothing here while
+    remaining a standing leak risk if anyone later fits one outside a fold.
     """
 
     def __init__(
         self,
         *,
-        horizon: int = 5,
-        deadband_bps: float = 20.0,
-        threshold: float = 0.55,
-        size_by_confidence: bool = True,
         n_estimators: int = 300,
         max_depth: int | None = 4,
         min_samples_leaf: int = 20,
         max_features: str | float = "sqrt",
         class_weight: str | None = "balanced",
-        random_state: int = 42,
-        interval: str = "1d",
+        **kwargs: Any,
     ) -> None:
-        if not 0.5 <= threshold < 1.0:
-            raise ValueError(
-                f"threshold must be in [0.5, 1.0), got {threshold}. Below 0.5 the "
-                "strategy would hold a position it expects to lose on."
-            )
-        self.horizon = horizon
-        self.deadband_bps = deadband_bps
-        self.threshold = threshold
-        self.size_by_confidence = size_by_confidence
+        super().__init__(**kwargs)
         self.n_estimators = n_estimators
         self.max_depth = max_depth
         self.min_samples_leaf = min_samples_leaf
         self.max_features = max_features
         self.class_weight = class_weight
-        self.random_state = random_state
-        self.interval = interval
-        self._model: RandomForestClassifier | None = None
-        self._columns: list[str] | None = None
 
-    # -- interface --------------------------------------------------------
-
-    def build_features(self, ohlcv: pd.DataFrame) -> pd.DataFrame:
-        return build_features(ohlcv, interval=self.interval)
-
-    def build_labels(self, ohlcv: pd.DataFrame) -> LabelSet:
-        return forward_direction(
-            ohlcv["close"], horizon=self.horizon, deadband_bps=self.deadband_bps
-        )
-
-    def fit(self, X: pd.DataFrame, y: pd.Series) -> RandomForestDirection:
-        # Rebuilt from scratch each call; the harness refits per fold and must not
-        # inherit anything from the previous one.
-        self._model = RandomForestClassifier(
-            n_estimators=self.n_estimators,
-            max_depth=self.max_depth,
-            min_samples_leaf=self.min_samples_leaf,
+    def build_estimator(self) -> BaseEstimator:
+        return RandomForestClassifier(
+            n_estimators=int(self.n_estimators),
+            max_depth=None if self.max_depth is None else int(self.max_depth),
+            min_samples_leaf=int(self.min_samples_leaf),
             max_features=self.max_features,
             class_weight=self.class_weight,
             random_state=self.random_state,
             n_jobs=-1,
         )
-        self._columns = list(X.columns)
-        self._model.fit(X, y)
-        return self
 
-    def predict_signal(self, X: pd.DataFrame) -> pd.Series:
-        proba = self.predict_proba(X)
-        if self.size_by_confidence:
-            # Linear ramp: 0 at the threshold, 1 at certainty.
-            span = 1.0 - self.threshold
-            size = ((proba - self.threshold) / span).clip(lower=0.0, upper=1.0)
-        else:
-            size = (proba >= self.threshold).astype("float64")
-        return size.rename("signal")
-
-    def predict_proba(self, X: pd.DataFrame) -> pd.Series:
-        """Probability of the "up" class, indexed like ``X``."""
-        if self._model is None or self._columns is None:
-            raise RuntimeError("fit() must be called before predict_proba()")
-        missing = set(self._columns) - set(X.columns)
-        if missing:
-            raise ValueError(f"X is missing columns seen during fit: {sorted(missing)}")
-
-        proba = self._model.predict_proba(X[self._columns])
-        classes = list(self._model.classes_)
-        if 1 not in classes:
-            # A fold with one class only — predict the constant it saw.
-            return pd.Series(float(classes[0]), index=X.index)
-        return pd.Series(proba[:, classes.index(1)], index=X.index)
-
-    def feature_importances(self) -> pd.Series:
-        """Impurity-based importances, descending.
-
-        Treat these as a sanity check, not evidence: impurity importance is
-        biased toward high-cardinality features. If one feature dominates
-        completely, suspect leakage before celebrating.
-        """
-        if self._model is None or self._columns is None:
-            raise RuntimeError("fit() must be called before feature_importances()")
-        return pd.Series(
-            self._model.feature_importances_, index=self._columns
-        ).sort_values(ascending=False)
-
-    def params(self) -> dict[str, Any]:
+    def model_params(self) -> dict[str, Any]:
         return {
-            "horizon": self.horizon,
-            "deadband_bps": self.deadband_bps,
-            "threshold": self.threshold,
-            "size_by_confidence": self.size_by_confidence,
             "n_estimators": self.n_estimators,
             "max_depth": self.max_depth,
             "min_samples_leaf": self.min_samples_leaf,
@@ -173,21 +101,47 @@ class RandomForestDirection(Strategy):
             "class_weight": self.class_weight,
         }
 
+    def tuning_grid(self) -> dict[str, list[Any]]:
+        """The grid, kept close to the original's shape but with depth capped.
+
+        The original searches ``n_estimators`` over 20 and 80 and ``max_depth`` over 5
+        and 10. More trees in a random forest reduce variance and cannot overfit, so
+        searching that axis mostly buys compute; depth is where the interesting tradeoff
+        lives, so the values here concentrate there.
+        """
+        return {
+            "max_depth": [2, 3, 4, 6],
+            "min_samples_leaf": [10, 20, 50],
+            "max_features": ["sqrt", 0.5],
+        }
+
+    def tuning_bounds(self) -> dict[str, tuple[float, float]]:
+        """Continuous space for the Bayesian search.
+
+        ``max_samples`` is absent on purpose: it only applies when ``bootstrap=True``
+        and interacts with ``class_weight="balanced"`` in ways that make a search over it
+        hard to interpret.
+        """
+        return {
+            "max_depth": (2, 12),
+            "min_samples_leaf": (5, 80),
+            "n_estimators": (100, 500),
+        }
+
 
 @register("rf_leaky_demo")
 class LeakyForestDemo(RandomForestDirection):
-    """**Deliberately broken.** Reproduces the textbook result, for contrast.
+    """**Deliberately broken.** Reproduces the original result, for contrast.
 
-    Trains the same forest against :func:`csl.labels.legacy_crossover_signal` —
-    the contemporaneous crossover state — while the feature matrix contains
-    ``sma_gap_10_60``, whose sign *is* that label. On five years of daily BTC it
-    scores 99.5% out of sample and forecasts nothing — its Sharpe lands *below*
-    buy-and-hold.
+    Trains the same forest against :func:`csl.labels.legacy_crossover_signal`, the
+    contemporaneous crossover state, while the feature matrix contains ``sma_gap_10_60``,
+    whose sign *is* that label. On five years of daily BTC it scores 99.5% out of sample
+    and forecasts nothing, with a Sharpe that lands below buy-and-hold.
 
-    It exists so the repo can show the failure rather than assert it: the
-    benchmark table puts that 99.5% next to the P&L it actually buys, and
-    :func:`csl.diagnostics.leakage_report` flags it automatically. The test suite
-    asserts it stays broken, so nobody "fixes" the demonstration.
+    It exists so the repository can show the failure rather than assert it. The benchmark
+    table puts that 99.5% next to the P&L it actually buys, and
+    :func:`csl.diagnostics.leakage_report` flags it automatically. The test suite asserts
+    it stays broken, so nobody helpfully fixes the demonstration.
 
     Never use this as a template.
     """
@@ -198,10 +152,9 @@ class LeakyForestDemo(RandomForestDirection):
         return legacy_crossover_signal(ohlcv["close"], short_window=10, long_window=60)
 
     def predict_signal(self, X: pd.DataFrame) -> pd.Series:
-        # Plain 0/1, matching the original exercise rather than sizing by
-        # confidence — the point is to reproduce it faithfully.
+        # Plain 0/1 rather than sizing by confidence, matching the original.
         proba = self.predict_proba(X)
         return (proba >= 0.5).astype("float64").rename("signal")
 
     def params(self) -> dict[str, Any]:
-        return {**super().params(), "WARNING": "leaky by design — baseline only"}
+        return {**super().params(), "WARNING": "leaky by design, baseline only"}

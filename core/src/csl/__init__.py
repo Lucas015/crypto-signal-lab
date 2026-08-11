@@ -12,6 +12,8 @@ around it, is hard to make and easy to detect:
 * :mod:`csl.backtest` — execution lag and trading costs are required, not optional.
 * :mod:`csl.diagnostics` — three mechanical leakage tests, runnable in CI.
 * :mod:`csl.evaluate` — walk-forward as the only scoring path.
+* :mod:`csl.tuning`   — grid and Bayesian search, nested so selection cannot inflate the
+  reported score.
 
 Quick start
 -----------
@@ -45,19 +47,23 @@ from csl.labels import (
     triple_barrier,
 )
 from csl.metrics import performance_stats
+from csl.tuning import BayesSearch, GridSearch, SearchResult
 
 __version__ = "0.1.0"
 
 __all__ = [
     "BacktestResult",
+    "BayesSearch",
     "CausalityViolation",
     "CostModel",
     "EvaluationResult",
     "FEATURE_SPEC",
+    "GridSearch",
     "LabelSet",
     "LeakageReport",
     "PurgedKFold",
     "PurgedWalkForward",
+    "SearchResult",
     "__version__",
     "build_features",
     "compare_strategies",

@@ -67,6 +67,8 @@ export interface FoldRow {
   recall: number;
   f1: number;
   roc_auc: number | null;
+  /** Proper scoring rule. ln(2) = 0.693 is what an uninformative forecast scores. */
+  log_loss: number | null;
 }
 
 export interface EquityPoint {

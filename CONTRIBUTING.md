@@ -58,7 +58,15 @@ class MyIdea(Strategy):
 
     def predict_signal(self, X):       # target position, and do not shift it
         ...
+
+    def tuning_grid(self):             # optional, and empty means not tunable
+        return {"max_depth": [2, 4, 8]}
 ```
+
+If you declare a search space, `set_params` has to be able to apply it, which means every
+name in the space must appear in `params()`. A typo raises rather than silently setting an
+attribute nobody reads, because a parameter the search cannot actually change is one it
+will conclude does not matter.
 
 Once it is registered the shared contract tests pick it up automatically.
 `test_causality.py` runs both causality checks against your feature builder and
@@ -110,8 +118,10 @@ more credible for showing it.
 - Results reported without costs, or with `execution_lag=0`.
 - A comparison against only a dummy classifier. Beat the crossover rule or state
   plainly that you did not.
-- Hyperparameters tuned across the full sample and then reported as out-of-sample. Tune
-  inside a fold, or tune on an early slice you then exclude.
+- Hyperparameters tuned across the full sample and then reported as out-of-sample. Pass a
+  search to `walk_forward` so the tuning is nested, or tune on an early slice you then
+  exclude. Reporting a search's own best score as a performance estimate is worth about
+  four points of accuracy on this data, measured in the notebook.
 - Accuracy quoted without the majority-class baseline beside it.
 
 ## Commit messages

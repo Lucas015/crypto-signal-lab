@@ -104,6 +104,13 @@ class FoldRow(BaseModel):
     recall: float
     f1: float
     roc_auc: float | None
+    log_loss: float | None = Field(
+        default=None,
+        description="Only present for strategies exposing a probability. A proper "
+        "scoring rule, unlike accuracy: ln(2) = 0.693 is what an uninformative "
+        "forecast scores, so a value at that level means the probabilities carry "
+        "nothing even if accuracy looks acceptable.",
+    )
 
 
 class EquityPoint(BaseModel):

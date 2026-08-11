@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import argparse
 
+import numpy as np
 import pandas as pd
 
 from csl.backtest import CostModel
 from csl.data import load_cached, synthetic_ohlcv
 from csl.evaluate import compare_strategies
-from csl.strategies import LeakyForestDemo, RandomForestDirection, SmaCrossover
+from csl.strategies import SURVEY, get_strategy
 
 
 def main() -> None:
@@ -39,11 +40,10 @@ def main() -> None:
     print(f"\n{source}")
     print(f"{len(bars)} bars, {bars.index[0].date()} -> {bars.index[-1].date()}")
 
-    strategies = {
-        "rf_honest": RandomForestDirection(horizon=5, deadband_bps=20.0),
-        "sma_crossover": SmaCrossover(10, 60),
-        "rf_leaky": LeakyForestDemo(),
-    }
+    # The nine model families the original surveys, plus the crossover rule, plus the
+    # deliberately leaky baseline for contrast. All through one harness.
+    strategies = {name: get_strategy(name)() for name in SURVEY}
+    strategies["rf_leaky_demo"] = get_strategy("rf_leaky_demo")()
     table, results = compare_strategies(
         strategies,
         bars,
@@ -59,21 +59,33 @@ def main() -> None:
             if finding.severity != "info":
                 print(f"    {finding}")
 
-    print("\n--- walk-forward results " + "-" * 49)
-    with pd.option_context("display.width", 160, "display.max_columns", None):
-        print(table.round(4).to_string())
+    # Mean log loss per strategy, alongside the rest. Accuracy only records which side
+    # of a threshold a forecast fell on, whereas log loss is a proper scoring rule and
+    # notices a model that is confidently wrong. An uninformative forecast scores
+    # ln(2) = 0.693, so a value far above that is worth more attention than the
+    # accuracy column beside it.
+    table["log_loss"] = [
+        results[name].folds["log_loss"].mean() if name in results else float("nan")
+        for name in table.index
+    ]
 
-    honest, leaky = results["rf_honest"], results["rf_leaky"]
+    print("\n--- walk-forward results " + "-" * 49)
+    with pd.option_context("display.width", 200, "display.max_columns", None):
+        print(table.round(4).to_string())
+    print(f"\n  reference: an uninformative forecast scores ln(2) = {np.log(2):.4f}")
+
+    honest, leaky = results["rf_direction"], results["rf_leaky_demo"]
     hold_sharpe = leaky.backtest.benchmark_stats["sharpe"]
     print(
-        f"\nrf_leaky scores {leaky.oos_accuracy:.1%} accuracy against its "
-        f"contemporaneous label — and still earns a Sharpe of "
-        f"{leaky.headline()['sharpe']:.2f} versus {hold_sharpe:.2f} for simply "
+        f"\nrf_leaky_demo scores {leaky.oos_accuracy:.1%} accuracy against its "
+        f"contemporaneous label, and still earns a Sharpe of "
+        f"{leaky.headline()['sharpe']:.2f} against {hold_sharpe:.2f} for simply "
         "holding the asset."
     )
     print(
-        f"rf_honest, predicting the actual future, scores {honest.oos_accuracy:.1%}. "
-        "That is the real difficulty of the problem."
+        f"rf_direction, predicting something that has not happened yet, scores "
+        f"{honest.oos_accuracy:.1%}. That is the real difficulty of the problem, and "
+        "none of the nine families above clears buy-and-hold."
     )
     print("Accuracy on a contemporaneous label is arithmetic, not a forecast.\n")
 

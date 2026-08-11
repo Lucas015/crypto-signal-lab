@@ -75,6 +75,18 @@ a single-class fold, and `float('nan')` serialises to a bare `NaN` token that
 which also happens to say something truer than `0` would. One test reparses each
 endpoint's raw body strictly to prove it.
 
+## Why tuning is not an endpoint
+
+`csl.tuning` is deliberately absent from the HTTP surface. A nested search costs folds
+times candidates times inner folds, so a five-fold walk-forward over a 30-point grid is
+450 model fits and a couple of minutes of CPU. Caching does not help, because the first
+caller still waits, and a handful of concurrent cold requests would saturate the machine
+behind the fit semaphore while the WebSocket starves.
+
+Tuning belongs in the notebook or a scheduled job that writes its result somewhere the
+service can read. Exposing it as a request would give the front end a button that looks
+like the others and behaves nothing like them.
+
 ## What "live" honestly means
 
 The models run on bars. A daily strategy emits one signal per day and no amount of

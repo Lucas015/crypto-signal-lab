@@ -14,7 +14,7 @@ cd core
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data,notebooks]"
 
-pytest                      # 100 tests, and they run fully offline
+pytest                      # 144 tests, and they run fully offline
 ruff check . ../notebooks   # ruff reads notebook code cells too
 ```
 
@@ -33,6 +33,7 @@ core/
 │  ├─ backtest.py     execution lag and costs, both mandatory
 │  ├─ metrics.py      Sharpe, Sortino, Calmar, drawdown, turnover
 │  ├─ diagnostics.py  the three leakage checks
+│  ├─ tuning.py       GridSearch, BayesSearch, scored on purged inner folds
 │  ├─ evaluate.py     walk_forward, compare_strategies
 │  ├─ data.py         Coinbase candles, Parquet cache, synthetic bars
 │  └─ strategies/     plugin registry and built-ins

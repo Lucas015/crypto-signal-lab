@@ -35,14 +35,19 @@ lies in the future.
 
 None of this is an obscure trap. The same construction turns up across textbooks,
 tutorials and blog posts, and it is genuinely difficult to spot, because accuracy on a
-contemporaneous label looks identical to accuracy on a forecast. Three further
-problems tend to travel with it: a shuffled `train_test_split` applied to
-autocorrelated rolling-window features, hyperparameters tuned on a scaled matrix and
-then applied to an unscaled one, and a backtest that charges nothing to trade and
-fills at a price nobody could have traded at.
+contemporaneous label looks identical to accuracy on a forecast.
 
-`crypto-signal-lab` addresses all four and puts a test around each one, so that the
-mistakes become hard to repeat rather than merely documented somewhere.
+Three further problems tend to travel with it, and each one inflates the score on its
+own. A shuffled `train_test_split` applied to autocorrelated rolling-window features is
+worth roughly 10 points of accuracy by itself. Reporting a hyperparameter search's own
+best score as a performance estimate is worth another 4, because the winner was chosen
+for scoring well on exactly those folds. And a backtest that charges nothing to trade,
+fills at a price nobody could have traded at, and compares itself to a dummy classifier
+rather than to the asset will flatter almost anything.
+
+`crypto-signal-lab` addresses all of them and puts a test around each one, measuring what
+each is worth in isolation, so the mistakes become hard to repeat rather than merely
+documented somewhere.
 
 ## What it does differently
 
@@ -52,6 +57,8 @@ mistakes become hard to repeat rather than merely documented somewhere.
 | Features | price levels, unbounded | dimensionless: log ratios, z-scores, bounded oscillators |
 | Scaling | `StandardScaler` on the full sample | rolling windows only; nothing fitted outside a fold |
 | Splitting | `train_test_split(shuffle=True)` | purged walk-forward keyed on label end times |
+| Tuning | searched once, best score reported | nested, searched inside each fold on training data only |
+| Model choice | nine families, compared on a leaked target | the same nine, compared on an honest one |
 | Execution | signal and fill on the same close | at least one bar of lag, enforced |
 | Costs | none | fees and slippage required, with retail-realistic defaults |
 | Equity | `returns.cumsum()` | `(1 + returns).cumprod()` |
@@ -62,8 +69,9 @@ mistakes become hard to repeat rather than merely documented somewhere.
 
 [notebooks/01-leakage-audit.ipynb](notebooks/01-leakage-audit.ipynb) is the full
 audit, executed with its outputs intact. It reproduces the 99.7%, shows exactly where
-that figure comes from, isolates the shuffled-split problem separately, and then
-rebuilds the model honestly. Six figures, and every number below is computed in it.
+that figure comes from, isolates the shuffled-split and tuning problems separately, then
+rebuilds the model honestly and compares nine families through one harness. Seven figures,
+and every number below is computed in it.
 
 ## Results on real BTC
 
@@ -71,22 +79,50 @@ From `make demo`, using daily BTC-USD candles from Coinbase: 1,825 bars covering
 2021-08-12 to 2026-08-10, five-fold purged walk-forward, 10 bps fee plus 5 bps
 slippage per side.
 
-| Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Leak |
-| --- | --- | --- | --- | --- | --- | --- |
-| buy_and_hold | 1.02 | 44.3% | −53.1% | 1 | n/a | n/a |
-| rf_leaky (the original construction) | 0.87 | 26.6% | −40.3% | 29 | 99.5% | fails |
-| sma_crossover | 0.57 | 14.8% | −39.0% | 35 | 49.8% | passes |
-| rf_honest | 0.05 | 0.1% | −6.3% | 210 | 50.1% | passes |
+| Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Log loss | Leak |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| buy_and_hold | 1.02 | 44.3% | −53.1% | 1 | n/a | n/a | n/a |
+| rf_leaky (the original construction) | 0.87 | 26.6% | −40.3% | 29 | 99.5% | 0.14 | fails |
+| mlp | 0.82 | 17.6% | −28.3% | 624 | 55.6% | 1.36 | passes |
+| cart | 0.78 | 8.4% | −15.0% | 146 | 53.1% | 0.80 | passes |
+| naive_bayes | 0.64 | 9.6% | −21.2% | 288 | 52.2% | 1.08 | passes |
+| sma_crossover | 0.57 | 14.8% | −39.0% | 35 | 49.8% | n/a | passes |
+| logistic | 0.55 | 3.2% | −7.7% | 416 | 50.4% | 0.79 | passes |
+| lda | 0.40 | 1.7% | −7.0% | 448 | 50.4% | 0.77 | passes |
+| gbm | 0.39 | 4.4% | −17.6% | 546 | 53.3% | 0.85 | passes |
+| adaboost | 0.10 | 0.2% | −3.8% | 211 | 50.1% | 0.70 | passes |
+| knn | 0.08 | 0.3% | −21.2% | 448 | 52.4% | 0.74 | passes |
+| rf_direction | 0.05 | 0.1% | −6.3% | 210 | 50.1% | 0.70 | passes |
 
-The top two rows are worth reading together. A model that is 99.5% accurate still
-returns less than buying Bitcoin and leaving it alone, because being 99.5% accurate
-about today's moving-average state tells you nothing whatsoever about tomorrow's
-price. Close the leak and accuracy drops to 50.1%, which is the honest difficulty of
-the problem.
+An uninformative forecast scores `ln(2)`, about 0.693, on log loss. Four things to read
+out of that table.
 
-The other finding is that nothing here beats buy-and-hold over this window. For daily
-trend signals on BTC across 2021 to 2026 that is the correct answer, and it gets
-reported rather than tuned away.
+The leaky row and the buy-and-hold row belong together. A model that is 99.5% accurate
+still returns less than buying Bitcoin and leaving it alone, because being 99.5% accurate
+about today's moving-average state tells you nothing whatsoever about tomorrow's price.
+Close the leak and accuracy drops to about 50%, which is the honest difficulty of the
+problem.
+
+Nothing beats buy-and-hold, now across nine model families rather than one. For daily
+trend signals on BTC from 2021 to 2026 that is the correct answer, and it gets reported
+rather than tuned away.
+
+The random forest comes last among the models. The original selects it, and on an honest
+evaluation across the same nine families it produces the weakest risk-adjusted return of
+the set. Not because random forests are a poor choice in general, but because the
+selection that picked it was made on a leaked target where every family would have scored
+in the nineties, so it was not measuring what it appeared to.
+
+The accuracy column and the log-loss column disagree, and log loss is the one to trust.
+`mlp` posts the best accuracy of any model at 55.6% and the best Sharpe at 0.82, yet its
+log loss of 1.36 is nearly twice what an uninformative forecast would score. It is not
+merely wrong sometimes, it is confidently wrong, and accuracy cannot see the difference
+because it only records which side of a threshold each forecast landed on. Log loss is a
+proper scoring rule and does notice.
+
+Tuning does not rescue any of this. Grid search and Gaussian-process optimisation both
+leave nested out-of-sample accuracy near 50%, and the tuned forest's log loss settles at
+0.70 against that same 0.693 baseline.
 
 ## Repository layout
 
@@ -187,6 +223,26 @@ print(results["forest"].folds)                    # per-fold windows and metrics
 print(results["forest"].leakage)                  # diagnostics, pass or fail
 ```
 
+Tuning is nested, so the search runs inside each fold rather than once across everything:
+
+```python
+from csl.tuning import BayesSearch, GridSearch
+
+tuned = walk_forward(
+    RandomForestDirection(),
+    bars,
+    n_splits=5,
+    search=GridSearch({"max_depth": [2, 3, 4, 6, 10], "min_samples_leaf": [5, 20, 60]}),
+)
+print(tuned.oos_accuracy)        # honest, because the search never saw these folds
+print(tuned.chosen_params())     # what each fold picked, and how stable that was
+```
+
+Cost scales as folds times candidates times inner folds, so the call above is 450 fits and
+takes a couple of minutes. That is the price of a tuning score that is not inflated by its
+own selection. `BayesSearch` takes continuous bounds instead of a grid and gets there in
+fewer evaluations.
+
 If you would rather see the failure mode than read about it:
 
 ```python
@@ -210,6 +266,7 @@ All under `core/src/csl/`.
 | `csl.backtest` | vectorised backtester that knows about costs and execution lag |
 | `csl.metrics` | Sharpe, Sortino, Calmar, drawdown, turnover |
 | `csl.diagnostics` | `future_perturbation_test`, `truncation_test`, `leakage_report` |
+| `csl.tuning` | `GridSearch` and `BayesSearch`, scored on purged inner folds |
 | `csl.evaluate` | `walk_forward` and `compare_strategies`, the only scoring path |
 | `csl.strategies` | plugin registry and built-ins |
 | `csl.data` | Coinbase candles, Parquet cache, synthetic bars |

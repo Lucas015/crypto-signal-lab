@@ -321,6 +321,7 @@ class SignalEngine:
                 recall=_clean(row.recall) or 0.0,
                 f1=_clean(row.f1) or 0.0,
                 roc_auc=_clean(row.roc_auc),
+                log_loss=_clean(row.log_loss) if "log_loss" in result.folds else None,
             )
             for idx, row in result.folds.iterrows()
         ]

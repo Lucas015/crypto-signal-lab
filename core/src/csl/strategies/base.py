@@ -113,6 +113,57 @@ class Strategy(ABC):
         """Hyperparameters, for logging and for the API to echo back."""
         return {}
 
+    # -- tuning ------------------------------------------------------------
+
+    def set_params(self, **params: Any) -> Strategy:
+        """Apply hyperparameters and return ``self``.
+
+        Used by :mod:`csl.tuning` to reconfigure a strategy between candidates. Only
+        names already present in :meth:`params` are accepted, so a typo in a search
+        space fails loudly instead of silently setting an attribute nobody reads and
+        leaving the search to conclude that the parameter does not matter.
+
+        Any fitted state is discarded, because a model carrying weights from the
+        previous configuration is not the configuration it claims to be.
+        """
+        if not params:
+            return self
+
+        known = set(self.params())
+        unknown = set(params) - known
+        if unknown:
+            raise ValueError(
+                f"{type(self).__name__} has no parameter(s) {sorted(unknown)}; "
+                f"known: {sorted(known)}"
+            )
+        for name, value in params.items():
+            setattr(self, name, value)
+        self._reset_fitted_state()
+        return self
+
+    def _reset_fitted_state(self) -> None:  # noqa: B027 - optional hook, not abstract
+        """Discard anything learned. Overridden by fittable strategies.
+
+        Empty on purpose rather than abstract: a rule-based strategy has no fitted state
+        to discard, and forcing every subclass to write an empty override would be noise.
+        """
+
+    def tuning_grid(self) -> dict[str, list[Any]]:
+        """Discrete search space for :class:`csl.tuning.GridSearch`.
+
+        Empty means "not tunable", and `walk_forward` will skip the search rather than
+        fail, so a rule-based strategy needs no special handling.
+        """
+        return {}
+
+    def tuning_bounds(self) -> dict[str, tuple[float, float]]:
+        """Continuous search space for :class:`csl.tuning.BayesSearch`.
+
+        A pair of ints marks an integer parameter, so ``(2, 8)`` and ``(2.0, 8.0)``
+        deliberately mean different things.
+        """
+        return {}
+
     def __repr__(self) -> str:
         params = ", ".join(f"{k}={v!r}" for k, v in self.params().items())
         return f"{type(self).__name__}({params})"
