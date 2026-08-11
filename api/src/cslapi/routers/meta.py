@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from csl.features import FEATURE_SPEC
 from cslapi import CORE_VERSION, __version__
@@ -12,7 +12,7 @@ from cslapi.config import Settings
 from cslapi.deps import get_engine, get_feed, get_settings
 from cslapi.engine import SignalEngine
 from cslapi.feed import LiveFeed
-from cslapi.schemas import Health, StrategyInfo
+from cslapi.schemas import DataSourceInfo, Health, StrategyInfo
 
 router = APIRouter(tags=["meta"])
 
@@ -57,6 +57,22 @@ async def features() -> dict[str, str]:
     against, so the documentation cannot drift from what is computed.
     """
     return dict(FEATURE_SPEC)
+
+
+@router.get("/api/datasource", response_model=DataSourceInfo, tags=["catalogue"])
+async def datasource(
+    product: str | None = Query(default=None),
+    interval: str = Query(default="1d", pattern="^(15m|1h|4h|1d)$"),
+    engine: SignalEngine = Depends(get_engine),
+    settings: Settings = Depends(get_settings),
+) -> DataSourceInfo:
+    """Which venue the numbers came from, over what range, and how many bars.
+
+    Worth displaying rather than assuming. The same pair prices differently across
+    venues, so a result is underspecified without naming the source, and a service
+    running on synthetic bars needs to be able to admit it.
+    """
+    return await engine.datasource(product or settings.default_product, interval)
 
 
 @router.get("/api/products", response_model=list[str], tags=["catalogue"])

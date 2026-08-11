@@ -299,3 +299,30 @@ def test_no_nan_in_json_anywhere(client, path, params):
     for token in ("NaN", "Infinity", "-Infinity"):
         assert token not in raw, f"{path} emitted {token}"
     json.loads(raw)  # strict: raises on the non-standard tokens
+
+
+# --- provenance -----------------------------------------------------------
+
+
+def test_datasource_reports_where_the_numbers_came_from(client):
+    body = client.get("/api/datasource").json()
+    assert body["product"] == "BTC-USD"
+    assert body["interval"] == "1d"
+    assert body["bars"] > 250
+    assert body["first_bar"] < body["last_bar"]
+    assert body["attribution"]
+
+
+def test_datasource_admits_when_the_bars_are_synthetic(client):
+    """The test suite runs on generated bars, and the API has to say so.
+
+    A dashboard presenting synthetic data as though it were Bitcoin is worse than one
+    showing nothing, so this flag is what lets the UI put a banner up.
+    """
+    body = client.get("/api/datasource").json()
+    assert body["is_synthetic"] is True
+    assert "not real prices" in body["attribution"]
+
+
+def test_datasource_rejects_a_product_that_is_not_served(client):
+    assert client.get("/api/datasource", params={"product": "DOGE-USD"}).status_code == 400

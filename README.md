@@ -347,6 +347,23 @@ purged cross-validation and triple-barrier labelling. The primary sources are be
 - Bergstra, Bardenet, Bengio and Kégl, "Algorithms for Hyper-parameter Optimization",
   *NeurIPS* 24, 2011.
 
+## Data and attribution
+
+Market data comes from the [Coinbase Exchange public API](https://docs.cdp.coinbase.com/exchange/docs/welcome),
+which serves candles and a trade feed without needing an API key. Thanks to Coinbase for
+publishing it openly, since a project like this is only possible because that data is
+freely reachable.
+
+Prices belong to Coinbase. Nothing is redistributed here: candles are fetched at runtime
+and cached under `core/data/cache/`, which is gitignored deliberately. The dashboard names
+the venue, the bar count and the date range in its own panel, served from
+`/api/datasource`, because the same pair prices differently across venues and a result is
+underspecified without saying where it came from.
+
+`yfinance` was the obvious alternative and was rejected. It scrapes an undocumented
+endpoint, rate-limits aggressively, and returns adjusted series that change retroactively,
+which is fine for a notebook and unusable behind a service.
+
 ## Licence
 
 MIT. Market data fetched at runtime belongs to the exchange that served it and is not

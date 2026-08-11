@@ -37,6 +37,7 @@ instructions rather than a confusing traceback.
 | --- | --- | --- |
 | GET | `/health` | liveness, versions, feed status |
 | GET | `/api/products` | the product allow-list |
+| GET | `/api/datasource` | which venue the data came from, bar count and range |
 | GET | `/api/strategies` | registry, with `leaks_by_design` flags |
 | GET | `/api/features` | feature dictionary, straight from `FEATURE_SPEC` |
 | GET | `/api/candles` | OHLCV bars for charting |
@@ -74,6 +75,15 @@ a single-class fold, and `float('nan')` serialises to a bare `NaN` token that
 `JSON.parse` rejects outright. Every float crossing the boundary is sanitised to `null`,
 which also happens to say something truer than `0` would. One test reparses each
 endpoint's raw body strictly to prove it.
+
+## Provenance is served, not assumed
+
+`/api/datasource` names the venue, the product, the bar count and the date range. Two
+reasons it is an endpoint rather than a constant in the dashboard. The same pair prices
+differently across venues, so a result is underspecified without naming the source it was
+computed from. And when `CSL_USE_SYNTHETIC_DATA` is on, `is_synthetic` lets the UI put a
+banner up: a dashboard presenting generated bars as though they were Bitcoin is worse
+than one showing nothing at all.
 
 ## Why tuning is not an endpoint
 

@@ -37,6 +37,7 @@ from cslapi.schemas import (
     CandleSeries,
     ComparisonResponse,
     ComparisonRow,
+    DataSourceInfo,
     EquityPoint,
     FoldRow,
     LeakageFinding,
@@ -157,6 +158,22 @@ class SignalEngine:
                 "the longest feature window needs 200 plus room to evaluate"
             )
         return frame
+
+    async def datasource(self, product: str, interval: str) -> DataSourceInfo:
+        """Where the data came from, and how much of it there is."""
+        frame = await self.bars(product, interval)
+        info = self.source.describe()
+        return DataSourceInfo(
+            name=info.name,
+            is_synthetic=info.is_synthetic,
+            attribution=info.attribution,
+            docs_url=info.docs_url,
+            product=product,
+            interval=interval,
+            bars=len(frame),
+            first_bar=_utc(frame.index[0]),
+            last_bar=_utc(frame.index[-1]),
+        )
 
     async def candles(self, product: str, interval: str, limit: int) -> CandleSeries:
         frame = await self.bars(product, interval)

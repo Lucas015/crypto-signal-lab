@@ -6,10 +6,12 @@ import {
   BacktestSummary,
   ComparisonTable,
   CrossoverMeter,
+  DataSourcePanel,
   DiagnosticsPanel,
   LivePricePanel,
   SignalCard,
   StatTile,
+  SyntheticBanner,
 } from "@/components/panels";
 import { api, useAsync } from "@/lib/api";
 import { num, pct, shortDate } from "@/lib/format";
@@ -37,6 +39,7 @@ export default function Page() {
   const costKey = `${nSplits}:${feeBps}:${slippageBps}`;
 
   const products = useAsync(() => api.products(), "products");
+  const source = useAsync(() => api.datasource(product), `datasource:${product}`);
   const strategies = useAsync(() => api.strategies(), "strategies");
   const signal = useAsync(() => api.signal(product, strategy), `signal:${product}:${strategy}`);
 
@@ -179,6 +182,8 @@ export default function Page() {
         </button>
       </div>
 
+      <SyntheticBanner source={source.data} />
+
       {selected?.leaks_by_design && (
         <div className="notice notice-critical" style={{ marginBottom: 16 }}>
           <strong>⚠ {selected.name} is deliberately broken.</strong> Its target is the
@@ -260,6 +265,10 @@ export default function Page() {
       </div>
 
       <DiagnosticsPanel report={backtest.data?.leakage ?? null} strategy={strategy} />
+
+      <div style={{ marginTop: 16 }}>
+        <DataSourcePanel source={source.data} />
+      </div>
 
       <footer>
         <p style={{ margin: 0 }}>

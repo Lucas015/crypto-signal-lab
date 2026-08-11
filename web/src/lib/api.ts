@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type {
   BacktestResponse,
   ComparisonResponse,
+  DataSourceInfo,
   Health,
   SignalResponse,
   StrategyInfo,
@@ -72,6 +73,8 @@ async function get<T>(path: string, params: Record<string, string | number> = {}
 export const api = {
   health: () => get<Health>("/health"),
   products: () => get<string[]>("/api/products"),
+  datasource: (product: string, interval = "1d") =>
+    get<DataSourceInfo>("/api/datasource", { product, interval }),
   strategies: () => get<StrategyInfo[]>("/api/strategies"),
   features: () => get<Record<string, string>>("/api/features"),
   signal: (product: string, strategy: string) =>

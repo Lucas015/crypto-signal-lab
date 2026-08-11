@@ -46,6 +46,7 @@ time this is a build-time decision, and `web/Dockerfile` sets it empty on purpos
 | Out-of-sample equity against buy-and-hold | `/api/backtest` | when a control changes |
 | Strategy comparison | `/api/compare` | when a control changes |
 | Leakage diagnostics | `/api/backtest` | when a control changes |
+| Data provenance and attribution | `/api/datasource` | when the market changes |
 
 ## The one thing this UI must not do
 
@@ -59,9 +60,14 @@ hours ago` alongside a note that it does not track the live price. Take that
 distinction away and a research dashboard turns into a misleading one, which is the
 exact failure this project exists to avoid.
 
-The same reasoning drives two smaller choices. Strategies flagged `leaks_by_design` get
-a warning banner rather than being hidden, and the comparison table always carries the
-buy-and-hold row.
+The same reasoning drives three smaller choices. Strategies flagged `leaks_by_design` get
+a warning banner rather than being hidden. The comparison table always carries the
+buy-and-hold row. And when the API reports `is_synthetic`, a banner goes above everything
+else, because generated bars change how every number on the page should be read.
+
+Provenance sits in its own panel near the foot: venue, bar count, date range and the
+attribution text, all served from `/api/datasource` rather than hardcoded here, so the
+panel cannot describe a source the service is not actually using.
 
 ## Design notes
 

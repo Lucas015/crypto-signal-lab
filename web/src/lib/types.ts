@@ -24,6 +24,19 @@ export interface Health {
   live_feed_connected: boolean;
 }
 
+export interface DataSourceInfo {
+  name: string;
+  /** True when these are generated bars. The UI must say so when it is. */
+  is_synthetic: boolean;
+  attribution: string;
+  docs_url: string | null;
+  product: string;
+  interval: string;
+  bars: number;
+  first_bar: string;
+  last_bar: string;
+}
+
 export interface StrategyInfo {
   name: string;
   interval: string;

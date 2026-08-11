@@ -43,6 +43,23 @@ class StrategyInfo(BaseModel):
     )
 
 
+class DataSourceInfo(BaseModel):
+    """Provenance for whatever the service is currently serving."""
+
+    name: str
+    is_synthetic: bool = Field(
+        description="True when these are generated bars rather than market data. A UI "
+        "must say so, because every number downstream is then about nothing."
+    )
+    attribution: str
+    docs_url: str | None = None
+    product: str
+    interval: str
+    bars: int
+    first_bar: datetime
+    last_bar: datetime
+
+
 class Candle(BaseModel):
     timestamp: datetime
     open: float

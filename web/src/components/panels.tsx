@@ -4,6 +4,7 @@ import { ago, dateTime, humanise, num, pct, pctPoints, shortDate, signed } from 
 import type {
   BacktestResponse,
   ComparisonRow,
+  DataSourceInfo,
   LeakageReport,
   SignalResponse,
 } from "@/lib/types";
@@ -465,6 +466,78 @@ export function BacktestSummary({ backtest }: { backtest: BacktestResponse }) {
         {dateTime(backtest.computed_at)}
         {backtest.cached && " · cached"}
       </div>
+    </div>
+  );
+}
+
+/* --- provenance --------------------------------------------------------- */
+
+/**
+ * Where the numbers came from.
+ *
+ * Not only a courtesy. The same pair prices differently across venues, so a result is
+ * underspecified without naming the source it was computed from, and the bar count and
+ * date range are the other half of that specification. Serving all of it from the API
+ * rather than hardcoding it here means the panel cannot describe a source the service
+ * is not actually using.
+ */
+export function DataSourcePanel({ source }: { source: DataSourceInfo | null }) {
+  if (!source) {
+    return (
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Data</span>
+        </div>
+        <div className="skeleton" style={{ height: 48 }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span className="card-title">Data</span>
+        {source.is_synthetic ? (
+          <span className="badge badge-critical">not real prices</span>
+        ) : (
+          <span className="badge badge-ok">live venue</span>
+        )}
+      </div>
+
+      <div style={{ display: "flex", gap: 28, flexWrap: "wrap", marginBottom: 12 }}>
+        <StatTile label="Source" value={source.name} />
+        <StatTile label="Bars" value={source.bars.toLocaleString()} />
+        <StatTile
+          label="Range"
+          value={`${shortDate(source.first_bar)} to ${shortDate(source.last_bar)}`}
+        />
+      </div>
+
+      <p className="small secondary" style={{ margin: 0 }}>
+        {source.attribution}
+        {source.docs_url && (
+          <>
+            {" "}
+            <a href={source.docs_url} target="_blank" rel="noreferrer noopener">
+              API documentation
+            </a>
+            .
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** Shown at the top when the service is not serving market data at all. */
+export function SyntheticBanner({ source }: { source: DataSourceInfo | null }) {
+  if (!source?.is_synthetic) return null;
+  return (
+    <div className="notice notice-critical" style={{ marginBottom: 16 }}>
+      <strong>These are generated bars, not market data.</strong> The service is running
+      on <span className="mono">csl.synthetic_ohlcv</span>, which has no exploitable
+      structure by construction. Everything below is arithmetic on noise and says nothing
+      about any market.
     </div>
   );
 }
