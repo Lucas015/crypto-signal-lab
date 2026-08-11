@@ -4,7 +4,7 @@ name: ci
 # working-directory: core where the Python package actually lives.
 on:
   push:
-    branches: [main]
+    branches: [development]
   pull_request:
 
 defaults:

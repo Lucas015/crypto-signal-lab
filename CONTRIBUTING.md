@@ -96,6 +96,44 @@ more credible for showing it.
   out-of-sample. Tune inside a fold, or tune on an early slice you then exclude.
 - Accuracy quoted without the majority-class baseline beside it.
 
+## Commit messages
+
+```
+[:<Emoji>: ][<Type>[(<Scope>)]: ]<Subject>
+
+[<Message Body>]
+
+[<Message Footer>]
+```
+
+Subject in the imperative mood, no trailing full stop. Body explains *why* the
+change was made — the diff already shows what. Footer carries test results, issue
+references, and `BREAKING CHANGE:` notes.
+
+| Emoji | Type | Use for |
+| --- | --- | --- |
+| `:sparkles:` | `feat` | a new capability |
+| `:bug:` | `fix` | a defect |
+| `:truck:` | `refactor` | moving or renaming files |
+| `:recycle:` | `refactor` | restructuring without behaviour change |
+| `:white_check_mark:` | `test` | tests only |
+| `:memo:` | `docs` | documentation only |
+| `:wrench:` | `ci` / `chore` | config, tooling, workflows |
+| `:zap:` | `perf` | performance |
+
+Scopes follow the repo layout: `core`, `api`, `web`, `notebooks`, `repo`, or a
+module name such as `core/cv`.
+
+```
+:bug: fix(core/cv): purge on label end times, not fold boundaries
+
+The purged column measured gaps inside the kept training range rather than
+removals at its tail, so it reported 0 on every fold and the embargo looked
+inert when it was working.
+
+Tests: 100 passing.
+```
+
 ## Reporting a leak
 
 If you find a leak in existing code — including one the diagnostics miss — open an
