@@ -1,9 +1,9 @@
-"""The headline regression test: reproduce the textbook result, then flag it.
+"""The headline regression test: reproduce the inflated result, then flag it.
 
 ``test_textbook_setup_is_flagged`` is the reason this repo exists. It builds the
-exact configuration from the standard lesson — features containing the moving
-averages, target being the contemporaneous SMA crossover — shows that it scores in
-the nineties, and asserts the detector calls it out.
+standard construction — features containing the moving averages, target being the
+contemporaneous SMA crossover — shows that it scores in the nineties, and asserts
+the detector calls it out.
 """
 
 from __future__ import annotations

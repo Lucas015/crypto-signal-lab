@@ -3,17 +3,25 @@
 A research harness for crypto trading signals that makes label leakage hard to
 commit and impossible to hide.
 
-The standard teaching example for "machine learning trading signals" reports
-90–95% accuracy at predicting Bitcoin direction. That number is a bug. This
-library reproduces the bug, detects it mechanically, and provides the plumbing to
-do the exercise properly.
+This project grew out of a graduate financial-engineering exercise on machine
+learning for trading signals — the familiar one where a classifier is trained to
+predict Bitcoin's direction and reports accuracy in the low nineties. The exercise
+teaches the pipeline well: moving averages, technical features, classifier
+selection, hyperparameter tuning. What it leaves as an exercise for the reader is
+*why* that accuracy figure is so high, and what happens when you go looking.
 
-> Research software. Nothing here is financial advice, and no output is a
-> recommendation to trade.
+This repo is what happened when I went looking. It takes the same construction,
+follows the number to its source, and builds the tooling the question demands —
+forward-looking labels, purged cross-validation, cost-aware backtesting, and
+automated leakage detection. The conclusion is less flattering than 94% and a great
+deal more useful.
 
-## The bug, concretely
+> Research and educational software. Nothing here is financial advice, and no output
+> is a recommendation to trade.
 
-The textbook setup defines its target as
+## Where the number comes from
+
+The construction defines its target as
 
 ```python
 signal = (close.rolling(10).mean() > close.rolling(60).mean()).astype(int)
@@ -21,20 +29,23 @@ signal = (close.rolling(10).mean() > close.rolling(60).mean()).astype(int)
 
 then feeds the model a feature matrix that includes `close.rolling(10).mean()`
 under a different name. The label at time *t* is a deterministic function of a
-feature measured at time *t*. The model scores 94% by rediscovering an inequality
-it was handed — and forecasts nothing, because nothing about the target lies in
-the future.
+feature measured at time *t*. The model scores 94% by rediscovering an inequality it
+was handed — and forecasts nothing, because nothing about the target lies in the
+future.
 
-Three further problems travel with it: a shuffled `train_test_split` on
-autocorrelated rolling-window data, hyperparameters tuned on a scaled matrix but
-applied to an unscaled one, and a backtest with no transaction costs and no
-execution lag.
+This is not an obscure trap. The same construction appears across textbooks,
+tutorials and blog posts, and it is genuinely hard to spot: accuracy on a
+contemporaneous label looks exactly like accuracy on a forecast. Three further
+issues travel with it — a shuffled `train_test_split` on autocorrelated
+rolling-window data, hyperparameters tuned on a scaled matrix but applied to an
+unscaled one, and a backtest with no transaction costs and no execution lag.
 
-`crypto-signal-lab` fixes all four and puts a test around each fix.
+`crypto-signal-lab` addresses all four and puts a test around each one, so the
+mistakes are hard to make again rather than merely documented.
 
 ## What it does differently
 
-| Concern | Textbook version | Here |
+| Concern | The standard construction | Here |
 | --- | --- | --- |
 | Target | `SMA10 > SMA60` at time *t* | forward return sign, or triple-barrier, at *t+h* |
 | Features | price levels, unbounded | dimensionless — log ratios, z-scores, bounded oscillators |
@@ -49,9 +60,9 @@ execution lag.
 ## Start here
 
 **[notebooks/01-leakage-audit.ipynb](notebooks/01-leakage-audit.ipynb)** — the full
-audit, executed with outputs: reproducing the textbook 99.7%, showing exactly where
-it comes from, isolating the shuffled-split bug separately, and rebuilding the model
-honestly. Six figures, and every number below is computed in it.
+audit, executed with outputs: reproducing the 99.7%, showing exactly where it comes
+from, isolating the shuffled-split bug separately, and rebuilding the model honestly.
+Six figures, and every number below is computed in it.
 
 ## Results on real BTC
 
@@ -62,7 +73,7 @@ per side:
 | Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Leak |
 | --- | --- | --- | --- | --- | --- | --- |
 | **buy_and_hold** | **1.02** | 44.3% | −53.1% | 1 | — | — |
-| rf_leaky (textbook setup) | 0.87 | 26.6% | −40.3% | 29 | **99.5%** | ⚠️ FAIL |
+| rf_leaky (the original construction) | 0.87 | 26.6% | −40.3% | 29 | **99.5%** | ⚠️ FAIL |
 | sma_crossover | 0.57 | 14.8% | −39.0% | 35 | 49.8% | pass |
 | rf_honest | 0.05 | 0.1% | −6.3% | 210 | 50.1% | pass |
 
@@ -106,7 +117,7 @@ cd api && csl-api --reload      # http://127.0.0.1:8000/docs
 git clone https://github.com/<you>/crypto-signal-lab
 cd crypto-signal-lab/core
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,data]"
+pip install -e ".[dev,data,notebooks]"
 pytest
 ```
 
@@ -218,10 +229,17 @@ Two house rules:
 
 ## Provenance
 
-Written from scratch. The techniques — moving-average crossovers, RSI, random
-forests, Bayesian hyperparameter optimisation, purged cross-validation — are
-standard and publicly documented; see the references below. No third-party course
-material is reproduced here.
+The starting point was a lesson from a graduate financial-engineering programme,
+covering classifier-based trading signals on Bitcoin. This repo is not a
+reproduction of that lesson and contains none of its material — it is an independent
+implementation written from scratch, extending the topic in the directions the
+lesson raises but does not pursue: where the accuracy comes from, how to detect it
+mechanically, and what the honest result looks like once it is removed.
+
+The techniques involved — moving-average crossovers, RSI, random forests, Bayesian
+hyperparameter optimisation, purged cross-validation, triple-barrier labelling — are
+long-established and publicly documented. The references below are the primary
+sources.
 
 - Marcos López de Prado, *Advances in Financial Machine Learning*, Wiley 2018 —
   purging, embargo, triple-barrier labelling.
