@@ -11,9 +11,12 @@ The Python package lives in `core/`. Everything below assumes you are in it.
 ```bash
 cd core
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,data]"
-pytest && ruff check .
+pip install -e ".[dev,data,notebooks]"
+pytest && ruff check . ../notebooks
 ```
+
+Ruff reads notebook code cells, so the notebooks are held to the same rules as the
+library — lint them before pushing.
 
 ## Adding a strategy
 
@@ -98,7 +101,7 @@ more credible for showing it.
 
 ## Commit messages
 
-```
+```text
 [:<Emoji>: ][<Type>[(<Scope>)]: ]<Subject>
 
 [<Message Body>]
@@ -124,7 +127,7 @@ references, and `BREAKING CHANGE:` notes.
 Scopes follow the repo layout: `core`, `api`, `web`, `notebooks`, `repo`, or a
 module name such as `core/cv`.
 
-```
+```text
 :bug: fix(core/cv): purge on label end times, not fold boundaries
 
 The purged column measured gaps inside the kept training range rather than

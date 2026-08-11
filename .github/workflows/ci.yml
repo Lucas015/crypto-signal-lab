@@ -32,7 +32,9 @@ jobs:
         run: pip install -e ".[dev,data]"
 
       - name: Lint
-        run: ruff check .
+        # Ruff reads notebook code cells too, so the notebooks are held to the
+        # same rules as the library.
+        run: ruff check . ../notebooks
 
       # The suite is offline by design — synthetic_ohlcv() stands in for market
       # data, so CI never depends on an exchange being reachable.

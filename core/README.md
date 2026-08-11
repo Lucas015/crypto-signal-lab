@@ -12,15 +12,19 @@ See the [project README](../README.md) for the motivation and the results.
 ```bash
 cd core
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,data]"
+pip install -e ".[dev,data,notebooks]"
 
-pytest          # 100 tests, fully offline
-ruff check .
+pytest                      # 100 tests, fully offline
+ruff check . ../notebooks   # ruff lints notebook code cells too
 ```
+
+Extras: `data` adds `httpx`/`pyarrow` for fetching and caching candles, `notebooks`
+adds the plotting and Jupyter stack, `dev` adds pytest and ruff. Drop `notebooks`
+if you only need the library.
 
 ## Layout
 
-```
+```text
 core/
 ├─ src/csl/
 │  ├─ features.py     causal, dimensionless indicators

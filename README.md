@@ -46,6 +46,13 @@ execution lag.
 | Benchmark | a dummy classifier | buy-and-hold **and** the plain crossover rule |
 | Leakage | noticed by eye, sometimes | three automated checks in CI |
 
+## Start here
+
+**[notebooks/01-leakage-audit.ipynb](notebooks/01-leakage-audit.ipynb)** — the full
+audit, executed with outputs: reproducing the textbook 99.7%, showing exactly where
+it comes from, isolating the shuffled-split bug separately, and rebuilding the model
+honestly. Six figures, and every number below is computed in it.
+
 ## Results on real BTC
 
 `cd core && python scripts/demo.py` — BTC-USD daily, Coinbase, 1,825 bars from
@@ -74,7 +81,7 @@ what daily crypto direction actually offers.
 
 ## Repository layout
 
-```
+```text
 crypto-signal-lab/
 ├─ core/          the `csl` research library — features, labels, CV, backtest
 ├─ notebooks/     research writeups built on core
