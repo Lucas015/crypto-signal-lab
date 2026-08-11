@@ -7,17 +7,27 @@ dist/
 build/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 .coverage
 htmlcov/
 
-# cached market data — never commit vendor data
-data/cache/
+# cached market data — never commit vendor data.
+# Patterns are depth-agnostic: the cache lands wherever the script was run from.
+**/data/cache/
 *.parquet
 
 # trained artefacts are built, not committed
-artifacts/
+**/artifacts/
 *.joblib
 
-.DS_Store
+# notebooks: keep the source, drop the run state
 .ipynb_checkpoints/
+
+# api / web (not yet present)
+node_modules/
+.next/
+out/
+
+.DS_Store
 .env
+.env.local

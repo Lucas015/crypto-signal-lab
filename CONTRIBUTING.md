@@ -6,7 +6,10 @@ contribution and will be merged; an impressive-looking one that leaks will not.
 
 ## Setup
 
+The Python package lives in `core/`. Everything below assumes you are in it.
+
 ```bash
+cd core
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data]"
 pytest && ruff check .
@@ -14,8 +17,9 @@ pytest && ruff check .
 
 ## Adding a strategy
 
-This is the main contribution path. Create a module under `src/csl/strategies/`,
-register the class, and import it from `strategies/__init__.py`:
+This is the main contribution path. Create a module under
+`core/src/csl/strategies/`, register the class, and import it from
+`strategies/__init__.py`:
 
 ```python
 from csl.strategies import Strategy, register
@@ -74,7 +78,7 @@ which before submitting.
 Then report the real numbers on BTC:
 
 ```bash
-python scripts/demo.py
+cd core && python scripts/demo.py
 ```
 
 Include the output in your PR description, `SmaCrossover` and `buy_and_hold` rows

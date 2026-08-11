@@ -48,8 +48,9 @@ execution lag.
 
 ## Results on real BTC
 
-`python scripts/demo.py` — BTC-USD daily, Coinbase, 1,825 bars from 2021-08-12 to
-2026-08-10, 5-fold purged walk-forward, 10 bps fee + 5 bps slippage per side:
+`cd core && python scripts/demo.py` — BTC-USD daily, Coinbase, 1,825 bars from
+2021-08-12 to 2026-08-10, 5-fold purged walk-forward, 10 bps fee + 5 bps slippage
+per side:
 
 | Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Leak |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -71,11 +72,25 @@ reported rather than tuned away.
 Expect out-of-sample accuracy in the low fifties once the leak is closed. That is
 what daily crypto direction actually offers.
 
+## Repository layout
+
+```
+crypto-signal-lab/
+├─ core/          the `csl` research library — features, labels, CV, backtest
+├─ notebooks/     research writeups built on core
+├─ api/           FastAPI service (planned)
+└─ web/           Next.js single page (planned)
+```
+
+`core/` has no dependency on anything above it, which is the point: the research
+harness has to be verifiable on its own, and the API is a thin layer over it
+rather than a second implementation.
+
 ## Install
 
 ```bash
 git clone https://github.com/<you>/crypto-signal-lab
-cd crypto-signal-lab
+cd crypto-signal-lab/core
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data]"
 pytest
@@ -116,7 +131,9 @@ print(leaky.leakage)           # FAIL — contemporaneous label, and names the c
 print(leaky.headline())        # the P&L that 99% "accuracy" actually buys
 ```
 
-## Layout
+## Modules
+
+All under `core/src/csl/`.
 
 | Module | Responsibility |
 | --- | --- |
@@ -159,7 +176,7 @@ so a contributed strategy that leaks fails CI without anyone reviewing it by han
 
 ## Contributing
 
-Adding a strategy is the main contribution path:
+See [CONTRIBUTING.md](CONTRIBUTING.md). Adding a strategy is the main path:
 
 ```python
 from csl.strategies import Strategy, register

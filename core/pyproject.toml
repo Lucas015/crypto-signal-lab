@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "crypto-signal-lab"
+name = "crypto-signal-lab-core"
 version = "0.1.0"
 description = "Leakage-free research harness for crypto trading signals"
 readme = "README.md"
