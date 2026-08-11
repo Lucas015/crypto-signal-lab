@@ -187,10 +187,11 @@ class ComparisonResponse(BaseModel):
 class TickUpdate(BaseModel):
     """Pushed on the live stream.
 
-    `signal_position` is repeated from the last completed bar and deliberately does
-    not move with price — the model runs on bars. What does move is `price` and the
-    recomputed `indicators`, so a UI can show the market approaching or retreating
-    from a crossover in real time without implying the model has changed its mind.
+    Market-wide only: `price` and `indicators` are true for every subscriber to a
+    product. The signal is **not** here — it is per-strategy and per-bar, and a tick
+    fans out to every subscriber of a product regardless of the strategy they asked
+    for, so a signal on this stream would reach clients it does not belong to. It is
+    sent once per connection in the snapshot instead.
     """
 
     type: str = "tick"
@@ -200,12 +201,9 @@ class TickUpdate(BaseModel):
     change_24h_pct: float | None = None
     indicators: dict[str, float] = Field(
         default_factory=dict,
-        description="Features recomputed against the in-progress bar",
+        description="Features recomputed against the in-progress bar. These move "
+        "continuously, unlike the signal.",
     )
-    signal_position: float | None = Field(
-        default=None, description="Position from the last completed bar; not live"
-    )
-    signal_as_of: datetime | None = None
 
 
 class StreamError(BaseModel):

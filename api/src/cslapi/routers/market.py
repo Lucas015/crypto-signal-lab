@@ -5,9 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 
 from cslapi.config import Settings
-from cslapi.deps import get_engine, get_feed, get_settings
+from cslapi.deps import get_engine, get_settings
 from cslapi.engine import SignalEngine
-from cslapi.feed import LiveFeed
 from cslapi.schemas import CandleSeries, SignalResponse
 
 router = APIRouter(prefix="/api", tags=["market"])
@@ -32,7 +31,6 @@ async def signal(
     strategy: str = Query(default="rf_direction"),
     engine: SignalEngine = Depends(get_engine),
     settings: Settings = Depends(get_settings),
-    feed: LiveFeed = Depends(get_feed),
 ) -> SignalResponse:
     """The current target position, from the most recently completed bar.
 
@@ -41,10 +39,6 @@ async def signal(
     next bar completes no matter how much the price moves in between. `sma_gap` is
     the field that tracks the market continuously.
     """
-    product = product or settings.default_product
-    response = await engine.latest_signal(product, interval, strategy)
-
-    # Hand the fresh signal to the feed so streamed ticks can echo it with the bar
-    # stamp it belongs to, rather than the stream inventing one.
-    feed.set_signal(product, response.position, response.as_of)
-    return response
+    return await engine.latest_signal(
+        product or settings.default_product, interval, strategy
+    )

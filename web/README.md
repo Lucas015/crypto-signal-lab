@@ -7,10 +7,13 @@ See the [project README](../README.md) for what the research found, and
 
 ## Run it
 
-The API must be running first — the browser talks to it directly.
+Simplest is `make up` from the repo root: nginx serves this and the API on one
+origin at http://csl.local:8080, so no CORS and no env var.
+
+Natively, the API must be running first — the browser talks to it directly.
 
 ```bash
-cd api && csl-api          # terminal 1, http://127.0.0.1:8000
+cd api && csl-api                      # terminal 1, http://127.0.0.1:8000
 cd web && npm install && npm run dev   # terminal 2, http://localhost:3000
 ```
 
@@ -26,9 +29,11 @@ Configuration is one variable, in `.env.local`:
 NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000
 ```
 
-It is `NEXT_PUBLIC_` because the browser resolves it, not the Next.js server. If you
-deploy both behind a single origin, proxy `/api` and `/ws` in `next.config.ts`
-instead and drop the variable.
+**Leave it unset behind the proxy.** Empty means same-origin, so the app fetches
+`/api` and `/ws` relative to wherever it was loaded — which needs no CORS grant and
+bakes no hostname into the bundle. It is only set for the native loop, where the API
+is a separate process on another port. `NEXT_PUBLIC_*` is inlined at build time, so
+this is a build-time decision: `web/Dockerfile` sets it empty deliberately.
 
 ## What the page shows
 

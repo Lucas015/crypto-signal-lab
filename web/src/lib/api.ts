@@ -11,11 +11,25 @@ import type {
   StrategyInfo,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, "") ?? "http://127.0.0.1:8000";
+/**
+ * Where the API lives.
+ *
+ * Empty means **same origin** — the deployed and containerised shape, where nginx
+ * serves the dashboard and mounts the API under /api and /ws on one hostname. That
+ * needs no CORS grant and bakes no hostname into the bundle.
+ *
+ * The native dev loop sets `NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000` in
+ * `web/.env.local`, because there the API is a separate process on another port.
+ * `NEXT_PUBLIC_*` is inlined at build time, so this is a build-time decision.
+ */
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "").replace(/\/$/, "");
 
 export function wsUrl(path: string, params: Record<string, string>): string {
-  const base = API_BASE.replace(/^http/, "ws");
+  // Same-origin: derive ws:// or wss:// from however the page itself was loaded,
+  // so this works unchanged behind TLS.
+  const origin =
+    API_BASE || (typeof window === "undefined" ? "" : window.location.origin);
+  const base = origin.replace(/^http/, "ws");
   return `${base}${path}?${new URLSearchParams(params)}`;
 }
 

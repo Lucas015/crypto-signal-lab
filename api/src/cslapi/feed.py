@@ -14,9 +14,12 @@ signals. It streams:
 * **indicators recomputed against the in-progress bar** — so a UI can show the
   market approaching or retreating from a crossover continuously.
 
-The signal itself is attached to each message stamped with the bar it came from, so
-a reader can see that it is not moving. That distinction is the difference between a
-live dashboard and a misleading one.
+Both are properties of the *market*, so they are correct for every subscriber to a
+product. The signal deliberately is **not** here: it is per-strategy and per-bar,
+while a tick is per-product and per-instant. Publishing it on the product-wide tick
+stream meant two clients watching the same market with different strategies
+overwrote each other's value. It is sent once per connection in the snapshot
+instead, where the strategy is known.
 """
 
 from __future__ import annotations
@@ -96,8 +99,6 @@ class LiveFeed:
         self._task: asyncio.Task | None = None
         #: Recent completed bars per product, for live feature recomputation.
         self._history: dict[str, pd.DataFrame] = {}
-        #: Last signal seen per product, echoed on every tick with its bar stamp.
-        self._signal: dict[str, tuple[float, datetime]] = {}
         self._last_emit: dict[str, float] = {}
 
     # -- lifecycle --------------------------------------------------------
@@ -122,9 +123,6 @@ class LiveFeed:
     def set_history(self, product: str, frame: pd.DataFrame) -> None:
         """Seed the completed bars used to recompute indicators against live price."""
         self._history[product] = frame.tail(self.settings.live_history_bars).copy()
-
-    def set_signal(self, product: str, position: float, as_of: datetime) -> None:
-        self._signal[product] = (position, as_of)
 
     # -- upstream ---------------------------------------------------------
 
@@ -190,7 +188,6 @@ class LiveFeed:
 
     def _build_tick(self, product: str, price: float, msg: dict) -> dict:
         indicators = self._live_indicators(product, price)
-        signal = self._signal.get(product)
 
         change = None
         try:
@@ -207,8 +204,6 @@ class LiveFeed:
             "timestamp": datetime.now(UTC).isoformat(),
             "change_24h_pct": change,
             "indicators": indicators,
-            "signal_position": signal[0] if signal else None,
-            "signal_as_of": signal[1].isoformat() if signal else None,
         }
 
     def _live_indicators(self, product: str, price: float) -> dict[str, float]:

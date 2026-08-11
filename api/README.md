@@ -10,6 +10,12 @@ See the [project README](../README.md) for what the research actually found.
 
 ## Run it
 
+Simplest is `make up` from the repo root — this runs behind nginx alongside the
+dashboard, reachable at http://api.csl.local:8080/docs. `make api-logs` tails it,
+`make api-bash` shells in, `make test-api` runs the suite in the container.
+
+Natively:
+
 ```bash
 cd api
 python -m venv .venv && source .venv/bin/activate

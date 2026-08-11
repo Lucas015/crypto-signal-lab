@@ -6,7 +6,23 @@ contribution and will be merged; an impressive-looking one that leaks will not.
 
 ## Setup
 
-The Python package lives in `core/`. Everything below assumes you are in it.
+Docker is the fastest way in — one command, nothing installed on your machine:
+
+```bash
+make hosts   # once: adds csl.local + api.csl.local to /etc/hosts
+make up      # http://csl.local:8080  (or http://127.0.0.1:8080)
+make test    # core + api + web, all in containers
+```
+
+`make help` lists everything. For tight iteration the native loop is faster, since
+pytest and Next's HMR both beat a rebuild:
+
+```bash
+make setup-native   # creates the venvs, installs everything
+make dev            # prints the two-terminal workflow
+```
+
+If you only want the research library:
 
 ```bash
 cd core

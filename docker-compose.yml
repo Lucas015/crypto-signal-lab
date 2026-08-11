@@ -1,0 +1,113 @@
+name: crypto-signal-lab
+
+services:
+  # ---------------------------------------------------------------------
+  # The research API. Long-running on purpose: it holds a persistent
+  # WebSocket to the exchange and an in-process result cache, neither of
+  # which survives a serverless invocation model.
+  # ---------------------------------------------------------------------
+  csl_api:
+    build:
+      # Repo root, because the API depends on the sibling `core` package.
+      context: .
+      dockerfile: api/Dockerfile
+      args:
+        # Local stack: keep pytest and ruff so `make test` and `make lint` work
+        # inside the container. A deployment build would pass false.
+        INSTALL_DEV: "true"
+    container_name: csl_api
+    environment:
+      CSL_DEFAULT_PRODUCT: BTC-USD
+      CSL_ALLOWED_PRODUCTS: '["BTC-USD","ETH-USD","SOL-USD"]'
+      CSL_CACHE_DIR: /app/core/data/cache
+      # Overridable so CI can start the stack without depending on the
+      # exchange being reachable: CSL_ENABLE_LIVE_FEED=false docker compose up
+      CSL_ENABLE_LIVE_FEED: "${CSL_ENABLE_LIVE_FEED:-true}"
+      # Served same-origin behind nginx, so the browser never makes a
+      # cross-origin request. Both hostnames are listed anyway for anyone
+      # pointing a separate front end at api.csl.local directly.
+      CSL_CORS_ORIGINS: '["http://csl.local","http://localhost:8080","http://localhost:3000"]'
+    volumes:
+      # Live-edit: the image installs both packages editable, so a change here
+      # is picked up by --reload without a rebuild.
+      - ./core/src:/app/core/src
+      - ./api/src:/app/api/src
+      # Tests, scripts and notebooks too, so `make test`, `make lint` and
+      # `make demo` see your edits without a rebuild.
+      - ./core/tests:/app/core/tests
+      - ./api/tests:/app/api/tests
+      - ./core/scripts:/app/core/scripts
+      - ./notebooks:/app/notebooks
+      # Fetched candles persist across restarts. Without this, every `make up`
+      # refetches five years of history from the exchange.
+      - csl_data:/app/core/data/cache
+    command: ["csl-api", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------
+  # The dashboard.
+  # ---------------------------------------------------------------------
+  csl_web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: runner
+    container_name: csl_web
+    depends_on:
+      csl_api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------
+  # Reverse proxy. The only published port, so the whole stack is one origin.
+  # ---------------------------------------------------------------------
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: csl_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - csl_api
+      - csl_web
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------
+  # Jupyter with `csl` installed, for the research notebook.
+  # Profile-gated: `make notebook`, not part of `make up`.
+  # ---------------------------------------------------------------------
+  csl_notebook:
+    profiles: ["notebook"]
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: csl_notebook
+    working_dir: /app/notebooks
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./core/src:/app/core/src
+      - ./notebooks:/app/notebooks
+      - csl_data:/app/core/data/cache
+    # matplotlib and jupyter live in core's `notebooks` extra, which the API image
+    # does not install — added here rather than bloating the service image.
+    command: >
+      sh -c "pip install -q -e '/app/core[notebooks]' &&
+             jupyter lab --ip=0.0.0.0 --port=8888 --no-browser
+             --allow-root --IdentityProvider.token=''"
+
+  # ---------------------------------------------------------------------
+  # Web checks. The runner stage has no devDependencies, so typecheck and lint
+  # have to run in `builder`. Profile-gated so it never starts with the stack.
+  # ---------------------------------------------------------------------
+  web_ci:
+    profiles: ["ci"]
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: builder
+    command: sh -c "npm run typecheck && npm run lint"
+
+volumes:
+  csl_data:

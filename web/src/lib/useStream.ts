@@ -109,8 +109,8 @@ export function useStream(product: string, strategy: string): StreamState {
                 price: message.price,
                 change24h: message.change_24h_pct,
                 indicators: { ...s.indicators, ...message.indicators },
-                signalPosition: message.signal_position ?? s.signalPosition,
-                signalAsOf: message.signal_as_of ?? s.signalAsOf,
+                // signalPosition/signalAsOf deliberately untouched: they come from
+                // the snapshot, which knows which strategy was requested.
                 lastTickAt: Date.now(),
               };
             case "heartbeat":

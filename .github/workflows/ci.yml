@@ -104,6 +104,45 @@ jobs:
       - name: Build
         run: npm run build
 
+  docker:
+    # The onboarding path is `make up`, so a broken Dockerfile is a broken repo for
+    # anyone arriving fresh. Builds the images and runs the suites inside them.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Tests inside the containers
+        run: |
+          make test-core
+          make test-api
+
+      - name: Lint inside the containers
+        run: make lint
+
+      - name: Stack comes up healthy
+        # The live exchange feed is disabled: CI must not depend on Coinbase being
+        # reachable, and the REST surface is what this step is checking.
+        run: |
+          CSL_ENABLE_LIVE_FEED=false docker compose up -d
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/api/products
+          curl -fsS http://127.0.0.1:8080/api/strategies > /dev/null
+          curl -fsS -o /dev/null -w 'dashboard %{http_code}\n' http://127.0.0.1:8080/
+          docker compose down
+
   leakage-gate:
     # Split out so a leak shows up as its own red check rather than being buried
     # in the test summary.

@@ -159,9 +159,6 @@ export interface TickMessage {
   change_24h_pct: number | null;
   /** Recomputed against the in-progress bar, so these DO move between bars. */
   indicators: Record<string, number>;
-  /** Repeated from the last completed bar. Deliberately static — do not animate it. */
-  signal_position: number | null;
-  signal_as_of: string | null;
 }
 
 export interface HeartbeatMessage {

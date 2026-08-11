@@ -32,10 +32,11 @@ async def stream(
     `snapshot` on connect so a fresh client has something to render immediately
     instead of waiting for the first trade.
 
-    **The signal in these messages does not move with price.** It is the position
-    from the last completed bar, stamped with `signal_as_of`. Indicators move; the
-    model speaks once per bar. Conflating the two is how a dashboard implies a
-    model is reacting when it is not.
+    **The signal is sent once, in the snapshot, and does not move with price.** It
+    is the position from the last completed bar, stamped with `signal_as_of`. Ticks
+    carry only market-wide data — price and indicators — because a tick fans out to
+    every subscriber of a product regardless of which strategy they asked for, and
+    a per-strategy value on that stream would reach the wrong clients.
     """
     app = websocket.app
     settings = app.state.settings
@@ -102,7 +103,6 @@ async def _send_snapshot(
         await websocket.send_json({"type": "error", "message": "snapshot unavailable"})
         return
 
-    feed.set_signal(product, signal.position, signal.as_of)
     await websocket.send_json(
         {
             "type": "snapshot",

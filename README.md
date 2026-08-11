@@ -97,7 +97,10 @@ crypto-signal-lab/
 ├─ core/          the `csl` research library — features, labels, CV, backtest
 ├─ notebooks/     research writeups built on core
 ├─ api/           FastAPI service + live Coinbase feed
-└─ web/           Next.js single-page dashboard
+├─ web/           Next.js single-page dashboard
+├─ nginx/         reverse proxy — puts all of it on one origin
+├─ docker-compose.yml
+└─ Makefile       make help
 ```
 
 `core/` has no dependency on anything above it, which is the point: the research
@@ -108,21 +111,54 @@ number-for-number the one in the notebook.
 See [api/README.md](api/README.md) for endpoints and [web/README.md](web/README.md)
 for the dashboard.
 
-```bash
-cd api && csl-api           # http://127.0.0.1:8000/docs
-cd web && npm run dev       # http://localhost:3000
-```
-
 The dashboard keeps live and per-bar information visibly separate: price and the
-distance-to-crossover meter move with every tick, while the signal is stamped with the
-bar it came from and does not track price. A dashboard that blurs those two implies a
-model is reacting when it is not.
+distance-to-crossover meter move with every tick, while the signal is stamped with
+the bar it came from and does not track price. A dashboard that blurs those two
+implies a model is reacting when it is not.
 
-## Install
+## Run the whole thing
 
 ```bash
 git clone https://github.com/<you>/crypto-signal-lab
-cd crypto-signal-lab/core
+cd crypto-signal-lab
+make hosts     # adds csl.local + api.csl.local to /etc/hosts (asks for sudo, once)
+make up        # builds and starts the stack
+```
+
+| What | Where |
+| --- | --- |
+| Dashboard | http://csl.local:8080 |
+| API docs | http://api.csl.local:8080/docs |
+| No hosts entry yet | http://127.0.0.1:8080 |
+
+`make help` lists every target. The useful ones:
+
+```bash
+make test        # core's 100 + api's 60 + web typecheck/lint, all in containers
+make logs        # tail the stack
+make demo        # print the comparison table from inside the container
+make notebook    # JupyterLab with csl installed, at :8888
+make down        # stop; market-data cache survives
+make clean       # stop and delete the cached data too
+```
+
+Use `127.0.0.1`, not `localhost` — macOS resolves `localhost` to `::1` first, and
+both OrbStack and Docker Desktop reset IPv6-forwarded connections. The `/etc/hosts`
+entries are IPv4, so `csl.local` is unaffected.
+
+### Or natively, without Docker
+
+Faster for tight iteration — pytest and Next's HMR both beat a rebuild.
+
+```bash
+make setup-native      # creates the venvs, installs everything
+make dev               # prints the two-terminal workflow
+```
+
+Or just the research library:
+
+```bash
+cd core
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data,notebooks]"
 pytest

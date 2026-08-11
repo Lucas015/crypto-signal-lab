@@ -192,21 +192,40 @@ async def test_feed_ignores_non_ticker_and_malformed_messages(feed):
     assert queue.qsize() == 0
 
 
-async def test_feed_echoes_the_signal_with_its_bar_stamp(feed):
-    """Streamed signals must carry the bar they came from, so a reader can see the
-    signal is not moving with price."""
-    from datetime import UTC, datetime
+async def test_tick_carries_no_strategy_specific_data(feed):
+    """Regression: a tick must contain nothing that depends on a strategy.
 
+    A tick fans out to every subscriber of a product, and different subscribers can
+    be watching different strategies. When the feed also carried `signal_position`,
+    the last strategy to be requested for that product overwrote it for everyone —
+    so an rf_direction viewer was served sma_crossover's position. Price and
+    indicators are market-wide and safe; the signal belongs in the per-connection
+    snapshot, which knows the strategy.
+    """
     f, hub = feed
-    stamp = datetime(2026, 8, 10, tzinfo=UTC)
-    f.set_signal("BTC-USD", 1.0, stamp)
     queue = await hub.subscribe("BTC-USD")
 
     await f._handle(_ticker("61000.00"))
     msg = queue.get_nowait()
 
-    assert msg["signal_position"] == 1.0
-    assert msg["signal_as_of"] == stamp.isoformat()
+    assert set(msg) == {
+        "type",
+        "product",
+        "price",
+        "timestamp",
+        "change_24h_pct",
+        "indicators",
+    }
+    assert not hasattr(f, "_signal"), "per-strategy state must not live on the feed"
+
+
+def test_snapshot_is_where_the_signal_comes_from(client):
+    """And it must be the strategy the client actually asked for."""
+    with client.websocket_connect("/ws/stream?product=BTC-USD&strategy=sma_crossover") as ws:
+        snapshot = ws.receive_json()
+    assert snapshot["type"] == "snapshot"
+    assert snapshot["strategy"] == "sma_crossover"
+    assert snapshot["signal_position"] in {0.0, 1.0}
 
 
 async def test_indicators_empty_without_seeded_history():
