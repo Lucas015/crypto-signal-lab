@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "crypto-signal-lab-api"
+version = "0.1.0"
+description = "FastAPI service exposing the csl research harness"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Lucas Hlongwane" }]
+
+# NOTE: crypto-signal-lab-core is deliberately absent here. It is a sibling in
+# this monorepo, not a published package, so declaring it would make the API
+# uninstallable. Install it first:
+#
+#     pip install -e ../core[data]
+#     pip install -e .
+#
+# api/src/cslapi/__init__.py fails loudly with that instruction if csl is missing.
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "websockets>=13.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "httpx>=0.27", "ruff>=0.6"]
+
+[project.scripts]
+csl-api = "cslapi.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cslapi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "NPY"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["csl", "cslapi"]
+
+[tool.ruff.lint.flake8-bugbear]
+# `Depends()` / `Query()` in a parameter default is how FastAPI declares
+# dependencies and validation. B008 exists to catch mutable defaults, which these
+# are not — without this, every route handler in the service is a false positive.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+]

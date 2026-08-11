@@ -1,0 +1,213 @@
+"""Response models.
+
+These are the API's contract with the front end. They are also what generates the
+OpenAPI schema at `/docs`, so the Next.js client can be typed from them rather than
+from hand-written guesses.
+
+Field descriptions carry the caveats — particularly around staleness and what
+"live" does and does not mean here — because a number served without its caveat is
+how a research result turns into a trading mistake.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pydantic import BaseModel, Field
+
+
+class Health(BaseModel):
+    status: str = "ok"
+    api_version: str
+    core_version: str
+    uptime_seconds: float
+    live_feed_enabled: bool
+    live_feed_connected: bool = Field(
+        description="Whether the Coinbase WebSocket is currently attached. False "
+        "means REST endpoints still work but the stream is silent."
+    )
+
+
+class StrategyInfo(BaseModel):
+    name: str
+    interval: str
+    is_fittable: bool
+    params: dict = Field(description="Hyperparameters this strategy was constructed with")
+    summary: str | None = Field(
+        default=None, description="First line of the strategy's docstring"
+    )
+    leaks_by_design: bool = Field(
+        default=False,
+        description="True for the deliberately broken demonstration baseline. Present "
+        "so a UI can label it rather than presenting it as a candidate.",
+    )
+
+
+class Candle(BaseModel):
+    timestamp: datetime
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+class CandleSeries(BaseModel):
+    product: str
+    interval: str
+    count: int
+    candles: list[Candle]
+
+
+class SignalResponse(BaseModel):
+    product: str
+    interval: str
+    strategy: str
+    as_of: datetime = Field(
+        description="Close timestamp of the bar the signal was computed from — NOT "
+        "the time of the request."
+    )
+    bar_age_hours: float = Field(
+        description="Age of that bar. On daily data this is normally 0–24h: the "
+        "signal is a statement about the last completed bar, not about right now."
+    )
+    position: float = Field(description="Target position: 1 = fully long, 0 = flat")
+    probability: float | None = Field(
+        default=None, description="Model's probability of 'up', where it exposes one"
+    )
+    direction: str = Field(description="'long' or 'flat'")
+    sma_gap: float | None = Field(
+        default=None,
+        description="Signed normalised distance to the 10/60 crossover. Moves with "
+        "every tick, unlike the signal itself, which only changes on a new bar.",
+    )
+    features: dict[str, float] = Field(description="The feature row the signal was computed from")
+    trained_on_bars: int
+    fitted_at: datetime
+    disclaimer: str = (
+        "Research output, not financial advice, and not a recommendation to trade."
+    )
+
+
+class FoldRow(BaseModel):
+    fold: int
+    train_start: datetime
+    train_end: datetime
+    test_start: datetime
+    test_end: datetime
+    n_train: int
+    n_test: int
+    purged: int
+    accuracy: float
+    balanced_accuracy: float
+    precision: float
+    recall: float
+    f1: float
+    roc_auc: float | None
+
+
+class EquityPoint(BaseModel):
+    timestamp: datetime
+    equity: float
+    benchmark_equity: float
+    drawdown: float
+    position: float
+
+
+class LeakageFinding(BaseModel):
+    check: str
+    severity: str
+    message: str
+
+
+class LeakageReportOut(BaseModel):
+    passed: bool
+    findings: list[LeakageFinding]
+
+
+class BacktestResponse(BaseModel):
+    product: str
+    interval: str
+    strategy: str
+    params: dict
+    label: str
+    n_splits: int
+    fee_bps: float
+    slippage_bps: float
+    execution_lag: int = Field(
+        description="Bars between observing a signal and holding the position. Always "
+        ">= 1: a signal from a bar's close cannot be filled at that close."
+    )
+    oos_start: datetime
+    oos_end: datetime
+    # Values are nullable: Sharpe is undefined for a constant return series and
+    # ROC-AUC for a single-class fold. null says "undefined"; 0 would be a lie.
+    stats: dict[str, float | None] = Field(description="Strategy performance, net of costs")
+    benchmark_stats: dict[str, float | None] = Field(
+        description="Buy-and-hold over the same window"
+    )
+    oos_accuracy: float
+    folds: list[FoldRow]
+    equity: list[EquityPoint]
+    leakage: LeakageReportOut
+    computed_at: datetime
+    cached: bool = Field(description="True when served from cache rather than freshly fitted")
+    disclaimer: str = (
+        "Backtested on historical data with modelled costs. Past simulated "
+        "performance is not indicative of future results."
+    )
+
+
+class ComparisonRow(BaseModel):
+    strategy: str
+    sharpe: float
+    cagr: float
+    max_drawdown: float
+    calmar: float
+    n_trades: float
+    exposure: float
+    oos_accuracy: float | None
+    excess_sharpe_vs_hold: float
+    leakage_flagged: bool
+
+
+class ComparisonResponse(BaseModel):
+    product: str
+    interval: str
+    n_splits: int
+    fee_bps: float
+    slippage_bps: float
+    rows: list[ComparisonRow]
+    computed_at: datetime
+
+
+# --- websocket payloads ---------------------------------------------------
+
+
+class TickUpdate(BaseModel):
+    """Pushed on the live stream.
+
+    `signal_position` is repeated from the last completed bar and deliberately does
+    not move with price — the model runs on bars. What does move is `price` and the
+    recomputed `indicators`, so a UI can show the market approaching or retreating
+    from a crossover in real time without implying the model has changed its mind.
+    """
+
+    type: str = "tick"
+    product: str
+    price: float
+    timestamp: datetime
+    change_24h_pct: float | None = None
+    indicators: dict[str, float] = Field(
+        default_factory=dict,
+        description="Features recomputed against the in-progress bar",
+    )
+    signal_position: float | None = Field(
+        default=None, description="Position from the last completed bar; not live"
+    )
+    signal_as_of: datetime | None = None
+
+
+class StreamError(BaseModel):
+    type: str = "error"
+    message: str

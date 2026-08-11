@@ -41,6 +41,40 @@ jobs:
       - name: Test
         run: pytest -q --cov=csl --cov-report=term-missing
 
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: api/pyproject.toml
+
+      - name: Install
+        # core is a sibling in this monorepo, not a published package, so it is
+        # installed explicitly rather than resolved as a dependency.
+        run: |
+          pip install -e "../core[data]"
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check .
+
+      # Offline: CSL_USE_SYNTHETIC_DATA swaps the exchange for synthetic bars and
+      # the live feed is disabled, so CI never depends on Coinbase being reachable.
+      - name: Test
+        run: pytest -q
+
   leakage-gate:
     # Split out so a leak shows up as its own red check rather than being buried
     # in the test summary.
