@@ -13,10 +13,20 @@ import {
   StatTile,
   SyntheticBanner,
 } from "@/components/panels";
-import { api, useAsync } from "@/lib/api";
+import { useAsync } from "@/lib/api";
 import { num, pct, shortDate } from "@/lib/format";
+import {
+  COST_SCENARIOS,
+  DEFAULT_FOLDS,
+  DEFAULT_SCENARIO,
+  FOLD_COUNTS,
+  findScenario,
+  scenarioKey,
+  scenarioLabel,
+} from "@/lib/scenarios";
+import { MODE, source } from "@/lib/source";
 import type { EquityPoint } from "@/lib/types";
-import { useStream } from "@/lib/useStream";
+import { useCoinbase, useLiveCrossover } from "@/lib/useCoinbase";
 
 /** Series colours are assigned by strategy identity, in fixed slot order.
  *
@@ -28,50 +38,47 @@ const SLOTS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"];
 export default function Page() {
   const [product, setProduct] = useState("BTC-USD");
   const [strategy, setStrategy] = useState("rf_direction");
-  const [feeBps, setFeeBps] = useState(10);
-  const [slippageBps, setSlippageBps] = useState(5);
-  const [nSplits, setNSplits] = useState(5);
+  const [folds, setFolds] = useState(DEFAULT_FOLDS);
+  const [costKey, setCostKey] = useState(scenarioKey(DEFAULT_SCENARIO));
+  const cost = findScenario(costKey);
 
-  const stream = useStream(product, strategy);
+  // Live price comes from the exchange directly, in both modes, so it works with no
+  // backend of ours anywhere.
+  const exchange = useCoinbase(product);
 
-  // `useAsync` keys on a string rather than a dependency array — see its docstring.
+  // `useAsync` keys on a string rather than a dependency array; see its docstring.
   // The key must name every input the request depends on.
-  const costKey = `${nSplits}:${feeBps}:${slippageBps}`;
+  const scenarioTag = `${folds}:${costKey}`;
 
-  const products = useAsync(() => api.products(), "products");
-  const source = useAsync(() => api.datasource(product), `datasource:${product}`);
-  const strategies = useAsync(() => api.strategies(), "strategies");
-  const signal = useAsync(() => api.signal(product, strategy), `signal:${product}:${strategy}`);
-
+  const products = useAsync(() => source.products(), "products");
+  const strategies = useAsync(() => source.strategies(), "strategies");
+  const provenance = useAsync(() => source.datasource(product), `datasource:${product}`);
+  const candles = useAsync(() => source.candles(product), `candles:${product}`);
+  const signal = useAsync(
+    () => source.signal(product, strategy),
+    `signal:${product}:${strategy}`,
+  );
   const backtest = useAsync(
-    () =>
-      api.backtest({
-        product,
-        strategy,
-        n_splits: nSplits,
-        fee_bps: feeBps,
-        slippage_bps: slippageBps,
-      }),
-    `backtest:${product}:${strategy}:${costKey}`,
+    () => source.backtest(product, strategy, folds, cost),
+    `backtest:${product}:${strategy}:${scenarioTag}`,
   );
 
   const allNames = useMemo(
-    () => (strategies.data ?? []).map((s) => s.name).join(","),
+    () => (strategies.data ?? []).map((s) => s.name),
     [strategies.data],
   );
   const comparison = useAsync(
     () =>
-      allNames
-        ? api.compare({
-            product,
-            strategies: allNames,
-            n_splits: nSplits,
-            fee_bps: feeBps,
-            slippage_bps: slippageBps,
-          })
+      allNames.length
+        ? source.compare(product, folds, cost, allNames)
         : Promise.resolve(null),
-    `compare:${product}:${allNames}:${costKey}`,
+    `compare:${product}:${allNames.join(",")}:${scenarioTag}`,
   );
+
+  // Recomputed in the browser on every tick, against the closes that shipped with the
+  // data. Falls back to the value baked into the signal before the first tick lands.
+  const liveGap = useLiveCrossover(candles.data?.candles, exchange.price);
+  const gap = liveGap ?? signal.data?.sma_gap ?? null;
 
   /** Stable colour per strategy, in registry order. buy-and-hold is chrome. */
   const colours = useMemo(() => {
@@ -109,7 +116,7 @@ export default function Page() {
         <p className="secondary small" style={{ margin: "6px 0 0", maxWidth: 660 }}>
           Purged walk-forward evaluation of crypto trading signals, with trading costs charged
           and execution lagged. Out-of-sample results only.{" "}
-          <span className="muted">Research tool — not financial advice.</span>
+          <span className="muted">Research tool, not financial advice.</span>
         </p>
       </header>
 
@@ -139,50 +146,43 @@ export default function Page() {
         </div>
 
         <div className="field">
-          <label htmlFor="fee">Fee bps/side</label>
-          <input
-            id="fee"
-            type="number"
-            min={0}
-            max={200}
-            step={1}
-            value={feeBps}
-            onChange={(e) => setFeeBps(clampInt(e.target.value, 0, 200, 10))}
-          />
+          <label htmlFor="cost">Fee + slippage</label>
+          <select id="cost" value={costKey} onChange={(e) => setCostKey(e.target.value)}>
+            {COST_SCENARIOS.map((s) => (
+              <option key={scenarioKey(s)} value={scenarioKey(s)}>
+                {scenarioLabel(s)}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div className="field">
-          <label htmlFor="slip">Slippage bps</label>
-          <input
-            id="slip"
-            type="number"
-            min={0}
-            max={200}
-            step={1}
-            value={slippageBps}
-            onChange={(e) => setSlippageBps(clampInt(e.target.value, 0, 200, 5))}
-          />
+          <label htmlFor="folds">Folds</label>
+          <select
+            id="folds"
+            value={folds}
+            onChange={(e) => setFolds(Number.parseInt(e.target.value, 10))}
+          >
+            {FOLD_COUNTS.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="field">
-          <label htmlFor="splits">Folds</label>
-          <input
-            id="splits"
-            type="number"
-            min={2}
-            max={10}
-            step={1}
-            value={nSplits}
-            onChange={(e) => setNSplits(clampInt(e.target.value, 2, 10, 5))}
-          />
-        </div>
-
-        <button onClick={() => { backtest.reload(); comparison.reload(); signal.reload(); }}>
+        <button
+          onClick={() => {
+            backtest.reload();
+            comparison.reload();
+            signal.reload();
+          }}
+        >
           Refresh
         </button>
       </div>
 
-      <SyntheticBanner source={source.data} />
+      <SyntheticBanner source={provenance.data} />
 
       {selected?.leaks_by_design && (
         <div className="notice notice-critical" style={{ marginBottom: 16 }}>
@@ -194,8 +194,8 @@ export default function Page() {
       )}
 
       <div className="grid grid-hero" style={{ marginBottom: 16 }}>
-        <LivePricePanel product={product} stream={stream} />
-        <CrossoverMeter gap={stream.indicators["sma_gap_10_60"] ?? signal.data?.sma_gap ?? null} />
+        <LivePricePanel product={product} exchange={exchange} />
+        <CrossoverMeter gap={gap} live={liveGap !== null} />
       </div>
 
       <div style={{ marginBottom: 16 }}>
@@ -261,13 +261,14 @@ export default function Page() {
           rows={comparison.data?.rows ?? null}
           colours={colours}
           loading={comparison.loading}
+          error={comparison.error}
         />
       </div>
 
       <DiagnosticsPanel report={backtest.data?.leakage ?? null} strategy={strategy} />
 
       <div style={{ marginTop: 16 }}>
-        <DataSourcePanel source={source.data} />
+        <DataSourcePanel source={provenance.data} mode={MODE} />
       </div>
 
       <footer>
@@ -277,16 +278,11 @@ export default function Page() {
           trade.
         </p>
         <p style={{ margin: "8px 0 0" }} className="tiny">
-          Signals are computed from completed bars and do not update between them. Live price and
-          indicators come from the exchange feed.
+          Signals are computed from completed bars and do not update between them. Live price
+          comes from the exchange directly, and the crossover meter is recomputed in your
+          browser from it.
         </p>
       </footer>
     </main>
   );
-}
-
-function clampInt(raw: string, min: number, max: number, fallback: number): number {
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isNaN(parsed)) return fallback;
-  return Math.min(Math.max(parsed, min), max);
 }

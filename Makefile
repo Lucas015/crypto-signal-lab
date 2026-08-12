@@ -144,6 +144,20 @@ lint: ## Ruff over core, notebooks and api
 	$(COMPOSE) run --rm --no-deps -w /app/core csl_api ruff check . ../notebooks
 	$(COMPOSE) run --rm --no-deps -w /app/api csl_api ruff check .
 
+.PHONY: export
+export: ## Precompute the dashboard's static JSON into web/public/data
+	cd core && python3 -m venv .venv 2>/dev/null || true
+	cd core && .venv/bin/pip install -q -e ".[data]" 2>/dev/null || true
+	cd core && .venv/bin/python scripts/export_static.py --out ../web/public/data
+	@echo ""
+	@echo "  wrote web/public/data. Serve it with:"
+	@echo "      cd web && NEXT_PUBLIC_API_BASE= npm run dev"
+	@echo "  Leaving NEXT_PUBLIC_API_BASE empty is what selects static mode."
+
+.PHONY: export-quick
+export-quick: ## Same, but one product and one scenario, for a smoke test
+	cd core && .venv/bin/python scripts/export_static.py --quick --out ../web/public/data
+
 .PHONY: demo
 demo: ## Print the strategy comparison table from inside the container
 	$(COMPOSE) run --rm --no-deps -w /app/core csl_api python scripts/demo.py

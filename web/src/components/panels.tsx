@@ -19,7 +19,7 @@ import type {
   LeakageReport,
   SignalResponse,
 } from "@/lib/types";
-import type { StreamState } from "@/lib/useStream";
+import type { ExchangeState } from "@/lib/useCoinbase";
 
 /* --- small pieces ------------------------------------------------------- */
 
@@ -58,16 +58,17 @@ export function LeakBadge({ flagged }: { flagged: boolean }) {
   );
 }
 
-export function FeedStatus({ stream }: { stream: StreamState }) {
-  const live = stream.socketOpen && stream.feedConnected;
-  const label = !stream.socketOpen
-    ? "reconnecting"
-    : stream.feedConnected
-      ? "live"
-      : "feed down";
+export function FeedStatus({ exchange }: { exchange: ExchangeState }) {
+  // One state to report now, because the browser talks to the exchange directly and
+  // there is no intermediate service whose health could differ from the socket's.
+  const label = exchange.connected
+    ? exchange.price === null
+      ? "waiting"
+      : "live"
+    : "reconnecting";
   return (
-    <span className="badge" title={`socket ${stream.socketOpen ? "open" : "closed"}`}>
-      <span className={`dot ${live ? "dot-live" : stream.socketOpen ? "dot-down" : ""}`} />
+    <span className="badge">
+      <span className={`dot ${exchange.connected && exchange.price !== null ? "dot-live" : ""}`} />
       {label}
     </span>
   );
@@ -77,12 +78,12 @@ export function FeedStatus({ stream }: { stream: StreamState }) {
 
 export function LivePricePanel({
   product,
-  stream,
+  exchange,
 }: {
   product: string;
-  stream: StreamState;
+  exchange: ExchangeState;
 }) {
-  const { price, previousPrice, change24h } = stream;
+  const { price, previousPrice, change24h } = exchange;
   const direction =
     price !== null && previousPrice !== null && price !== previousPrice
       ? price > previousPrice
@@ -94,15 +95,18 @@ export function LivePricePanel({
     <div className="card">
       <div className="card-head">
         <span className="card-title">{product} · live</span>
-        <FeedStatus stream={stream} />
+        <FeedStatus exchange={exchange} />
       </div>
-      <p className="card-sub">Streamed from the exchange, throttled to ~1/second.</p>
+      <p className="card-sub">
+        Straight from the Coinbase public feed to your browser, throttled to about once a
+        second.
+      </p>
 
       {price === null ? (
         // Distinguish "no trade has arrived yet" from "the feed is broken" — both
         // show no price, but only one of them is a problem.
         <div className="hero-figure muted" style={{ fontSize: 22, fontWeight: 500 }}>
-          {stream.socketOpen ? "waiting for first trade…" : "connecting…"}
+          {exchange.connected ? "waiting for first trade…" : "connecting…"}
         </div>
       ) : (
         <div
@@ -129,14 +133,17 @@ export function LivePricePanel({
             <strong className="tnum">{pctPoints(change24h)}</strong> over 24h
           </>
         )}
-        {stream.lastTickAt && (
-          <span className="muted"> · last tick {new Date(stream.lastTickAt).toLocaleTimeString()}</span>
+        {exchange.lastTickAt && (
+          <span className="muted">
+            {" "}
+            · last tick {new Date(exchange.lastTickAt).toLocaleTimeString()}
+          </span>
         )}
       </div>
 
-      {stream.error && (
+      {exchange.error && (
         <div className="notice notice-critical small" style={{ marginTop: 12 }}>
-          {stream.error}
+          {exchange.error}
         </div>
       )}
     </div>
@@ -153,7 +160,7 @@ export function LivePricePanel({
  * diverging meter — the quantity has a meaningful zero and a sign, which is exactly
  * what diverging encoding is for.
  */
-export function CrossoverMeter({ gap }: { gap: number | null }) {
+export function CrossoverMeter({ gap, live }: { gap: number | null; live: boolean }) {
   const LIMIT = 0.06; // ±6%; beyond that the bar pins and the number carries it
   const clamped = gap === null ? 0 : Math.max(-LIMIT, Math.min(LIMIT, gap));
   const halfWidth = (Math.abs(clamped) / LIMIT) * 50;
@@ -163,10 +170,13 @@ export function CrossoverMeter({ gap }: { gap: number | null }) {
     <div className="card">
       <div className="card-head">
         <span className="card-title">Distance to crossover</span>
-        <span className="badge">updates live</span>
+        {/* Only claim to be live when the recompute is actually running. Before the
+            first tick this is the value baked into the signal, which is per-bar. */}
+        <span className="badge">{live ? "updates live" : "as of last bar"}</span>
       </div>
       <p className="card-sub">
-        (SMA10 − SMA60) / SMA60. Moves with every tick — unlike the signal below.
+        (SMA10 − SMA60) / SMA60, recomputed in your browser from the live price. Moves with
+        every tick, unlike the signal below.
       </p>
 
       <div className="stat-value" style={{ marginBottom: 10 }}>
@@ -338,10 +348,12 @@ export function ComparisonTable({
   rows,
   colours,
   loading,
+  error,
 }: {
   rows: ComparisonRow[] | null;
   colours: Record<string, string>;
   loading: boolean;
+  error?: string | null;
 }) {
   return (
     <div className="card">
@@ -353,7 +365,9 @@ export function ComparisonTable({
         beats zero without beating the asset.
       </p>
 
-      {loading && !rows ? (
+      {error ? (
+        <div className="notice notice-critical small">{error}</div>
+      ) : loading && !rows ? (
         <div className="skeleton" style={{ height: 150 }} />
       ) : !rows ? (
         <div className="notice small">No results.</div>
@@ -500,7 +514,13 @@ export function BacktestSummary({ backtest }: { backtest: BacktestResponse }) {
  * rather than hardcoding it here means the panel cannot describe a source the service
  * is not actually using.
  */
-export function DataSourcePanel({ source }: { source: DataSourceInfo | null }) {
+export function DataSourcePanel({
+  source,
+  mode,
+}: {
+  source: DataSourceInfo | null;
+  mode: "api" | "static";
+}) {
   if (!source) {
     return (
       <div className="card">
@@ -533,6 +553,10 @@ export function DataSourcePanel({ source }: { source: DataSourceInfo | null }) {
       </div>
 
       <p className="small secondary" style={{ margin: 0 }}>
+        {mode === "static"
+          ? "Results are precomputed by a scheduled job and served as static files, so this " +
+            "page has no backend. "
+          : "Results are computed on request by the local API service. "}
         {source.attribution}
         {source.docs_url && (
           <>

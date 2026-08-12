@@ -24,6 +24,34 @@ export interface Health {
   live_feed_connected: boolean;
 }
 
+/** What the static export produced, so the UI only offers what exists on disk. */
+export interface Manifest {
+  generated_at: string;
+  interval: string;
+  is_synthetic: boolean;
+  products: string[];
+  strategies: string[];
+  fold_counts: number[];
+  cost_scenarios: { fee_bps: number; slippage_bps: number }[];
+  note: string;
+}
+
+export interface Candle {
+  timestamp: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface CandleSeries {
+  product: string;
+  interval: string;
+  count: number;
+  candles: Candle[];
+}
+
 export interface DataSourceInfo {
   name: string;
   /** True when these are generated bars. The UI must say so when it is. */

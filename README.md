@@ -272,6 +272,23 @@ scale to zero and lose both the socket and the cache on every idle period. `api/
 is ready for one when it is worth paying for, and `INSTALL_DEV=false` builds a lean image
 without the test tooling.
 
+### Building the data
+
+```bash
+make export         # a few minutes: three products, eleven strategies, ten scenarios
+make export-quick   # one product, one scenario, for a smoke test
+```
+
+That writes `web/public/data`, roughly 5 MB. It is gitignored on purpose: the workflow
+regenerates it from scratch every night, so committing it daily would add about 2 GB of
+history a year for files nobody needs to keep.
+
+To see the published shape locally, leave the API base empty:
+
+```bash
+cd web && NEXT_PUBLIC_API_BASE= npm run dev
+```
+
 ### Setting it up on Vercel
 
 Once, in the Vercel dashboard:
@@ -288,9 +305,24 @@ Once, in the Vercel dashboard:
    image sets it to `standalone` for its own purposes. Forcing standalone on Vercel fails
    with `ENOENT ... next-server.js.nft.json`, which points at a missing file rather than
    the setting responsible. See [web/README.md](web/README.md) for the full table.
+6. **Turn off Vercel's git integration** for this project, under Settings then Git. The
+   nightly workflow builds the data and deploys the finished output itself, so a
+   git-triggered build would deploy a site with no data in it and overwrite a good
+   deployment with a broken one.
 
-Vercel then redeploys on every push to `development`, including the nightly data commits,
-so fresh results appear without anyone doing anything.
+Then add three repository secrets, under Settings, Secrets and variables, Actions:
+
+| Secret | Where to find it |
+| --- | --- |
+| `VERCEL_TOKEN` | Vercel account settings, Tokens, create one |
+| `VERCEL_ORG_ID` | Vercel project settings, General |
+| `VERCEL_PROJECT_ID` | Vercel project settings, General |
+
+With those in place, [`.github/workflows/publish.yml`](.github/workflows/publish.yml) runs
+at 00:20 UTC each day, twenty minutes after the bar closes. It fits the models, checks
+every output file parses strictly, builds the site and deploys it. `workflow_dispatch`
+means you can also run it by hand from the Actions tab, which is the way to get the first
+deployment out.
 
 ### Costs
 

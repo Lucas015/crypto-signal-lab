@@ -1,0 +1,112 @@
+name: publish
+
+# The published site has no backend. This workflow is what stands in for one: it runs the
+# models once a day, builds the site around the results, and ships the finished output to
+# Vercel.
+#
+# A daily schedule is the correct cadence rather than a limitation. The models run on daily
+# bars, so exactly one signal exists per day and it becomes knowable at 00:00 UTC. Nothing
+# new can be computed in between.
+#
+# The results are not committed. A run produces around 5 MB, so committing daily would add
+# roughly 2 GB of history a year for data that is regenerated from scratch every time.
+# Instead the workflow builds and deploys directly, which is why Vercel's git integration
+# should be disabled for this project.
+
+on:
+  schedule:
+    # 00:20 UTC, twenty minutes after the daily bar closes. The delay is deliberate:
+    # exchanges settle the closing candle a little after midnight, and GitHub's scheduler
+    # can itself run late under load.
+    - cron: "20 0 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  # A manual run during a scheduled one would race to deploy. Newest wins.
+  group: publish
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: core/pyproject.toml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install the research library
+        working-directory: core
+        run: pip install -e ".[data]"
+
+      # Candles are cached to disk by csl.data.load_cached, so a warm cache means the
+      # exchange is only asked for what is genuinely new.
+      - name: Cache market data
+        uses: actions/cache@v4
+        with:
+          path: core/data/cache
+          key: candles-${{ github.run_id }}
+          restore-keys: candles-
+
+      - name: Precompute the dashboard data
+        working-directory: core
+        run: python scripts/export_static.py --out ../web/public/data
+
+      - name: Check the output is servable
+        working-directory: web
+        # A malformed file would fail silently in the browser as an empty panel, so it is
+        # cheaper to catch it here. `json.load` rejects the NaN tokens Python would
+        # otherwise happily emit.
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          files = sorted(pathlib.Path("public/data").glob("*.json"))
+          if len(files) < 20:
+              sys.exit(f"only {len(files)} data files; the export looks incomplete")
+          for f in files:
+              raw = f.read_text()
+              for token in ("NaN", "Infinity"):
+                  if token in raw:
+                      sys.exit(f"{f.name} contains {token}, which JSON.parse rejects")
+              json.loads(raw)
+          size = sum(f.stat().st_size for f in files) / 1_048_576
+          print(f"{len(files)} files, {size:.2f} MB, all parse strictly")
+          PY
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      # NEXT_PUBLIC_API_BASE is deliberately absent, which is what selects static mode.
+      - name: Build
+        working-directory: web
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Deploy to Vercel
+        working-directory: web
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "VERCEL_TOKEN is not set, so there is nothing to deploy to."
+            echo "See the Deployment section of the README for the three secrets needed."
+            exit 1
+          fi
+          npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"
