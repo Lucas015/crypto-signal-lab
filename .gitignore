@@ -23,6 +23,10 @@ htmlcov/
 # notebooks: keep the source, drop the run state
 .ipynb_checkpoints/
 
+# Vercel CLI link state. Created by `vercel link`, and it carries your org and
+# project IDs. Not credentials, but no reason to publish account identifiers.
+.vercel/
+
 # web
 node_modules/
 .next/
