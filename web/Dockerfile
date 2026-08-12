@@ -22,6 +22,9 @@ COPY . .
 # a hostname into the bundle.
 ENV NEXT_PUBLIC_API_BASE=""
 ENV NEXT_TELEMETRY_DISABLED=1
+# Asked for explicitly rather than baked into next.config.ts, because Vercel needs the
+# default output mode and fails its own trace step if standalone is forced on it.
+ENV NEXT_OUTPUT=standalone
 RUN npm run build
 
 # --- runner --------------------------------------------------------------
@@ -36,8 +39,8 @@ ENV NODE_ENV=production \
 # Do not run as root.
 RUN addgroup -g 1001 -S nodejs && adduser -S nextjs -u 1001
 
-# `output: "standalone"` emits a minimal server plus only the node_modules it
-# actually reached, which is why no npm install happens in this stage.
+# NEXT_OUTPUT=standalone above emits a minimal server plus only the node_modules the
+# build actually reached, which is why no npm install happens in this stage.
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public

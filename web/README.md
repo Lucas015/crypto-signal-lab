@@ -36,6 +36,27 @@ hostname into the bundle. It only gets set for the native loop, where the API is
 separate process on another port. Since `NEXT_PUBLIC_*` values are inlined at build
 time this is a build-time decision, and `web/Dockerfile` sets it empty on purpose.
 
+## Build modes
+
+One variable, `NEXT_OUTPUT`, picks the output layout, because three consumers want three
+different ones.
+
+| `NEXT_OUTPUT` | Produces | Used by |
+| --- | --- | --- |
+| unset | Next's default `.next` | **Vercel** |
+| `standalone` | `.next/standalone`, a self-contained server | `web/Dockerfile` |
+| `export` | `out/`, static files | the published no-backend site |
+
+Leave it unset on Vercel. Vercel runs its own output tracing after the build, and
+`standalone` writes a different layout, so forcing it makes the deployment fail with
+
+```text
+ENOENT: no such file or directory, open '.next/next-server.js.nft.json'
+```
+
+which names a missing file rather than the setting that caused it. That is why the mode is
+an environment variable rather than a constant in `next.config.ts`.
+
 ## What the page shows
 
 | Panel | Source | Updates |

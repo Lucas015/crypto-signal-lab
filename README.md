@@ -284,6 +284,10 @@ Once, in the Vercel dashboard:
    alone.
 4. Leave `NEXT_PUBLIC_API_BASE` **unset**. Empty means "read the static JSON". Set it only
    if you have a live API somewhere and want the site to talk to it instead.
+5. Leave `NEXT_OUTPUT` **unset** too. Vercel needs Next's default output mode; the Docker
+   image sets it to `standalone` for its own purposes. Forcing standalone on Vercel fails
+   with `ENOENT ... next-server.js.nft.json`, which points at a missing file rather than
+   the setting responsible. See [web/README.md](web/README.md) for the full table.
 
 Vercel then redeploys on every push to `development`, including the nightly data commits,
 so fresh results appear without anyone doing anything.
