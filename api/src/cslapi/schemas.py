@@ -81,12 +81,22 @@ class SignalResponse(BaseModel):
     interval: str
     strategy: str
     as_of: datetime = Field(
-        description="Close timestamp of the bar the signal was computed from — NOT "
-        "the time of the request."
+        description="Opening timestamp of the bar the signal was computed from, which "
+        "is how exchanges label candles. NOT the time of the request, and not the "
+        "moment the bar closed: see bar_close."
+    )
+    bar_close: datetime = Field(
+        description="When that bar actually closed, so as_of plus one interval. This is "
+        "the instant the signal became knowable."
     )
     bar_age_hours: float = Field(
-        description="Age of that bar. On daily data this is normally 0–24h: the "
-        "signal is a statement about the last completed bar, not about right now."
+        description="Hours since the bar closed, not since it opened. On daily data this "
+        "runs 0 to 24; measuring from as_of instead would overstate staleness by a full "
+        "bar and make a fresh signal look a day old."
+    )
+    next_bar_at: datetime = Field(
+        description="When the next bar closes, which is the earliest this signal can "
+        "change. Nothing the model does between now and then will move it."
     )
     position: float = Field(description="Target position: 1 = fully long, 0 = flat")
     probability: float | None = Field(

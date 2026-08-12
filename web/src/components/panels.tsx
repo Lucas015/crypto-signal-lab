@@ -1,6 +1,17 @@
 "use client";
 
-import { ago, dateTime, humanise, num, pct, pctPoints, shortDate, signed } from "@/lib/format";
+import {
+  ago,
+  dateTime,
+  humanise,
+  num,
+  pct,
+  pctPoints,
+  shortDate,
+  signed,
+  until,
+  utcClock,
+} from "@/lib/format";
 import type {
   BacktestResponse,
   ComparisonRow,
@@ -289,10 +300,18 @@ export function SignalCard({
       </div>
 
       <div className="notice small">
-        <strong>As of {shortDate(signal.as_of)}</strong> · {ago(signal.bar_age_hours)}.
+        <strong>
+          From the {shortDate(signal.as_of)} bar, which closed {ago(signal.bar_age_hours)}
+        </strong>
+        .
         <br />
-        This is a statement about the last completed bar. It does <strong>not</strong> move
-        with the live price — only a new bar can change it.
+        This is a statement about the last completed bar, so it does <strong>not</strong>{" "}
+        move with the live price. The next bar closes at {utcClock(signal.next_bar_at)}, and
+        nothing can change this reading before then.
+      </div>
+
+      <div className="tiny muted" style={{ marginTop: 8 }}>
+        Next signal {until(signal.next_bar_at)} · one per {signal.interval} bar
       </div>
 
       <div className="tiny muted" style={{ marginTop: 10 }}>

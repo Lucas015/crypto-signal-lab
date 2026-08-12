@@ -25,6 +25,7 @@ from datetime import UTC, datetime
 import pandas as pd
 
 from csl.backtest import CostModel
+from csl.data import GRANULARITY_SECONDS
 from csl.evaluate import EvaluationResult, walk_forward
 from csl.features import sma
 from csl.strategies import Strategy, available_strategies, get_strategy
@@ -248,18 +249,26 @@ class SignalEngine:
         if hasattr(strategy, "predict_proba"):
             probability = _clean(strategy.predict_proba(latest).iloc[0])
 
+        # Exchanges label a candle by the START of its bucket, so the bar indexed
+        # 11 Aug covers 11 Aug 00:00 to 12 Aug 00:00 and only became knowable at the
+        # latter. Age has to be measured from the close, otherwise a signal computed
+        # minutes ago reads as a full bar old.
         as_of = pd.Timestamp(latest.index[0])
+        bar = pd.Timedelta(seconds=GRANULARITY_SECONDS[interval])
+        bar_close = as_of + bar
         # Library timestamps are UTC-naive by convention, so compare against a
         # naive UTC now rather than a local one.
         now = pd.Timestamp.now("UTC").tz_localize(None)
-        age_hours = (now - as_of).total_seconds() / 3600.0
+        age_hours = (now - bar_close).total_seconds() / 3600.0
 
         return SignalResponse(
             product=product,
             interval=interval,
             strategy=strategy.name,
             as_of=_utc(as_of),
+            bar_close=_utc(bar_close),
             bar_age_hours=round(max(age_hours, 0.0), 3),
+            next_bar_at=_utc(bar_close + bar),
             position=position,
             probability=probability,
             direction="long" if position > 0 else "flat",

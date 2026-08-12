@@ -75,6 +75,26 @@ export function ago(hours: number | null | undefined): string {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
+/** "in 9 hours", for when the next bar closes. */
+export function until(iso: string | null | undefined): string {
+  if (!iso) return DASH;
+  const target = new Date(iso).getTime();
+  if (Number.isNaN(target)) return DASH;
+  const hours = (target - Date.now()) / 3_600_000;
+  if (hours <= 0) return "due now";
+  if (hours < 1) return `in ${Math.max(1, Math.round(hours * 60))} min`;
+  const h = Math.round(hours);
+  return `in ${h} hour${h === 1 ? "" : "s"}`;
+}
+
+/** "00:00 UTC", so a reader can see the schedule rather than infer it. */
+export function utcClock(iso: string | null | undefined): string {
+  if (!iso) return DASH;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return DASH;
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
+}
+
 /** Turn `max_drawdown` into `Max drawdown` for table headers and labels. */
 export function humanise(key: string): string {
   const special: Record<string, string> = {

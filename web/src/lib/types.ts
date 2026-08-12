@@ -51,9 +51,14 @@ export interface SignalResponse {
   product: string;
   interval: string;
   strategy: string;
-  /** Close timestamp of the bar this came from — not the time of the request. */
+  /** Opening timestamp of the bar this came from, which is how exchanges label candles. */
   as_of: string;
+  /** When that bar closed, so the instant the signal became knowable. */
+  bar_close: string;
+  /** Hours since the bar CLOSED, not since it opened. */
   bar_age_hours: number;
+  /** When the next bar closes. Nothing can change the signal before then. */
+  next_bar_at: string;
   position: number;
   probability: number | null;
   direction: "long" | "flat";
