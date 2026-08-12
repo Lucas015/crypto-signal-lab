@@ -38,6 +38,13 @@ pytest && ruff check . ../notebooks
 Ruff reads notebook code cells, so notebooks are held to the same rules as the library.
 Lint them before pushing.
 
+One thing to know before you change the web layer: the published site has no backend. The
+Python runs as a scheduled job and writes static JSON, and the browser talks to Coinbase
+directly for live price. `make up` gives you the full live service locally, so a feature
+that depends on calling the API at request time will work for you and not for anyone
+reading the published version. The [Deployment section of the README](README.md#deployment)
+covers why.
+
 ## Adding a strategy
 
 This is the main contribution path. Create a module under `core/src/csl/strategies/`,

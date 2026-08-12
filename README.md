@@ -143,7 +143,8 @@ rather than a second implementation of the same ideas. The comparison table the 
 serves is number for number the one in the notebook.
 
 For detail, see [api/README.md](api/README.md) on the endpoints and
-[web/README.md](web/README.md) on the dashboard.
+[web/README.md](web/README.md) on the dashboard. The published site works differently from
+the local stack, which [Deployment](#deployment) explains.
 
 The dashboard keeps live and per-bar information visibly apart. Price and the
 distance-to-crossover meter move with every tick, while the signal is stamped with the
@@ -211,6 +212,89 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,data,notebooks]"
 pytest
 ```
+
+## Deployment
+
+The service and the published site are two different things, and the difference is worth
+understanding before you clone this.
+
+**Locally** you run the whole stack: `make up` gives you FastAPI holding a live exchange
+socket, fitting models on demand, with the fee and fold controls fully interactive. That
+is the development and research setup.
+
+**Published** there is no server at all. The Python runs once a day as a scheduled job,
+writes its results to static JSON, and a static site reads them. Nothing listens for
+requests, nothing needs a credit card, and nothing can fall over at three in the morning.
+
+```text
+    00:05 UTC, once a day
+GitHub Actions ──► fits the models ──► writes JSON into the repo
+                                            │
+                                            ▼
+                          Vercel redeploys automatically on that commit
+                                            │
+                                            ▼
+browser ──► static site on Vercel ──► reads the JSON
+       └──► wss://ws-feed.exchange.coinbase.com   (live price, no backend involved)
+```
+
+Three things make that work.
+
+**A daily job is the correct cadence, not a compromise.** The models run on daily bars, so
+exactly one signal exists per day and it becomes knowable at 00:00 UTC. A job that runs
+after each close does everything a permanently-running server would, because there is
+nothing new to compute in between.
+
+**The browser can reach the exchange itself.** Coinbase's public feed needs no API key and
+accepts browser origins, so live price arrives without anything of ours in the middle. The
+only reason the local API holds that socket is to share one upstream connection across
+clients.
+
+**The one live indicator is cheap to recompute client-side.** The distance to the crossover
+is `(SMA10 - SMA60) / SMA60` over closes, which is a few lines of TypeScript against the
+closes already in the static JSON. The other twenty-one features are not needed to render
+anything.
+
+What the published version gives up: the fee and fold controls become a fixed set of
+precomputed scenarios rather than free-form inputs, because nothing can fit a model on
+demand. Everything else survives, including all nine model families, the backtests, the
+leakage diagnostics and the live price.
+
+### Why not host the API
+
+Serverless platforms are the wrong shape for it, on three counts. It holds a persistent
+WebSocket, and a function that answers one request cannot. Its result cache lives in
+process memory, which is not shared between invocations, so every request would become a
+cold multi-second fit. And its warm-up task assumes a long-lived process.
+
+Platforms that do offer long-running containers generally want a card on file, or they
+scale to zero and lose both the socket and the cache on every idle period. `api/Dockerfile`
+is ready for one when it is worth paying for, and `INSTALL_DEV=false` builds a lean image
+without the test tooling.
+
+### Setting it up on Vercel
+
+Once, in the Vercel dashboard:
+
+1. **Add New Project**, then import this repository. Vercel works with private repositories
+   on the free plan, so the repo does not have to be public.
+2. Set **Root Directory** to `web`. This is the step people miss, and without it the build
+   fails because the repository root has no `package.json`.
+3. Leave the framework as the detected Next.js, and leave the build and output settings
+   alone.
+4. Leave `NEXT_PUBLIC_API_BASE` **unset**. Empty means "read the static JSON". Set it only
+   if you have a live API somewhere and want the site to talk to it instead.
+
+Vercel then redeploys on every push to `development`, including the nightly data commits,
+so fresh results appear without anyone doing anything.
+
+### Costs
+
+| | | |
+| --- | --- | --- |
+| GitHub Actions | 2,000 minutes a month on a private repository, unlimited on a public one | a daily job uses about 150 |
+| Vercel Hobby | static hosting, private repositories included | free |
+| Coinbase market data | public endpoints, no API key | free |
 
 ## Use
 
