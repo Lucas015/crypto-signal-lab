@@ -327,11 +327,28 @@ Then add three repository secrets, under Settings, Secrets and variables, Action
 | `VERCEL_ORG_ID` | Vercel project settings, General |
 | `VERCEL_PROJECT_ID` | Vercel project settings, General |
 
-With those in place, [`.github/workflows/publish.yml`](.github/workflows/publish.yml) runs
-at 00:20 UTC each day, twenty minutes after the bar closes. It fits the models, checks
-every output file parses strictly, builds the site and deploys it. `workflow_dispatch`
-means you can also run it by hand from the Actions tab, which is the way to get the first
-deployment out.
+With those in place, [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
+deploys on three triggers.
+
+| Trigger | When | Cost |
+| --- | --- | --- |
+| Push to `development` | touching `web/`, `core/` or the workflow itself | usually a couple of minutes |
+| Schedule | 00:20 UTC daily, twenty minutes after the bar closes | ten to fifteen minutes |
+| Manual | Actions, publish, Run workflow | either, depending on the cache |
+
+The push trigger is what Vercel's git integration used to do, and it has to live here now
+because the site cannot be built from source alone: the data has to be computed first. A
+README edit does not trigger a deployment, since the paths are filtered.
+
+Most pushes do not need the models refitted, so the precomputed data is cached against the
+date and a hash of `core/src` and the exporter. A push that only touches the web layer
+restores that cache and skips straight to building, which is why it is minutes rather than
+a quarter of an hour. The nightly run always misses the cache, because the date has moved
+on and a new bar has closed.
+
+The output is validated either way. Every file has to parse strictly and contain no `NaN`
+before the build runs, because a malformed file would otherwise show up as a silently empty
+panel in the browser.
 
 ### Costs
 

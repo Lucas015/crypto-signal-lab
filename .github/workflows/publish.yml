@@ -1,12 +1,12 @@
 name: publish
 
 # The published site has no backend. This workflow is what stands in for one: it runs the
-# models once a day, builds the site around the results, and ships the finished output to
-# Vercel.
+# models, builds the site around the results, and ships the finished output to Vercel.
 #
-# A daily schedule is the correct cadence rather than a limitation. The models run on daily
-# bars, so exactly one signal exists per day and it becomes knowable at 00:00 UTC. Nothing
-# new can be computed in between.
+# It fires on three things, for two different reasons. Nightly, because the models run on
+# daily bars and a new signal only exists once a bar closes, which happens at 00:00 UTC. And
+# on a push touching the code, because the site can no longer be built from source alone and
+# something has to deploy a code change. The button covers everything else.
 #
 # The results are not committed. A run produces around 5 MB, so committing daily would add
 # roughly 2 GB of history a year for data that is regenerated from scratch every time.
@@ -14,11 +14,26 @@ name: publish
 # should be disabled for this project.
 
 on:
+  # Code changes deploy straight away. This is the job Vercel's git integration used to do
+  # before it was disconnected, and it has to live here now because the site cannot be
+  # built from source alone: the data has to be computed first.
+  #
+  # Paths are filtered so a README edit does not trigger a deployment. Changes to this
+  # workflow do trigger one, because otherwise there is no way to test a change to it
+  # short of waiting for midnight.
+  push:
+    branches: [development]
+    paths:
+      - "web/**"
+      - "core/**"
+      - ".github/workflows/publish.yml"
+
   schedule:
     # 00:20 UTC, twenty minutes after the daily bar closes. The delay is deliberate:
     # exchanges settle the closing candle a little after midnight, and GitHub's scheduler
     # can itself run late under load.
     - cron: "20 0 * * *"
+
   workflow_dispatch: {}
 
 concurrency:
@@ -59,10 +74,36 @@ jobs:
           key: candles-${{ github.run_id }}
           restore-keys: candles-
 
+      - name: Today's date
+        id: day
+        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      # Fitting every model takes minutes, and most pushes do not change any of it. The
+      # key covers both things that can invalidate the results: the date, because a new
+      # bar closed, and the library and exporter source, because the computation itself
+      # changed. A push that only touches the web layer restores this and deploys in a
+      # couple of minutes.
+      - name: Cache the precomputed data
+        id: data
+        uses: actions/cache@v4
+        with:
+          path: web/public/data
+          key: >-
+            dashboard-${{ steps.day.outputs.date }}-${{
+              hashFiles('core/src/csl/**', 'core/scripts/export_static.py')
+            }}
+
       - name: Precompute the dashboard data
+        if: steps.data.outputs.cache-hit != 'true'
         working-directory: core
         run: python scripts/export_static.py --out ../web/public/data
 
+      - name: Reused the precomputed data
+        if: steps.data.outputs.cache-hit == 'true'
+        run: echo "Data unchanged since the last run today, so the fits were skipped."
+
+      # Runs whether the data was just computed or restored from cache. A cache hit is
+      # not proof the cache is good.
       - name: Check the output is servable
         working-directory: web
         # A malformed file would fail silently in the browser as an empty panel, so it is
