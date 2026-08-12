@@ -75,30 +75,32 @@ and every number below is computed in it.
 
 ## Results on real BTC
 
-From `make demo`, using daily BTC-USD candles from Coinbase: 1,825 bars covering
-2021-08-12 to 2026-08-10, five-fold purged walk-forward, 10 bps fee plus 5 bps
-slippage per side.
+Daily BTC-USD candles from Coinbase, 1,825 bars covering 2021-08-12 to 2026-08-10,
+five-fold purged walk-forward, 10 bps fee plus 5 bps slippage per side. These are the
+notebook's numbers, because the notebook pins its end date and is therefore reproducible.
+`make demo` runs the same comparison against whatever data exists today, so its figures
+move as bars arrive.
 
 | Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Log loss | Leak |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | buy_and_hold | 1.02 | 44.3% | −53.1% | 1 | n/a | n/a | n/a |
-| rf_leaky (the original construction) | 0.87 | 26.6% | −40.3% | 29 | 99.5% | 0.14 | fails |
-| mlp | 0.82 | 17.6% | −28.3% | 624 | 55.6% | 1.36 | passes |
-| cart | 0.78 | 8.4% | −15.0% | 146 | 53.1% | 0.80 | passes |
-| naive_bayes | 0.64 | 9.6% | −21.2% | 288 | 52.2% | 1.08 | passes |
+| rf_leaky (the original construction) | 0.92 | 28.7% | −38.7% | 29 | 99.7% | 0.14 | fails |
+| gbm | 0.67 | 8.0% | −14.8% | 527 | 52.4% | 0.83 | passes |
+| naive_bayes | 0.64 | 9.6% | −21.1% | 286 | 52.3% | 1.07 | passes |
 | sma_crossover | 0.57 | 14.8% | −39.0% | 35 | 49.8% | n/a | passes |
-| logistic | 0.55 | 3.2% | −7.7% | 416 | 50.4% | 0.79 | passes |
-| lda | 0.40 | 1.7% | −7.0% | 448 | 50.4% | 0.77 | passes |
-| gbm | 0.39 | 4.4% | −17.6% | 546 | 53.3% | 0.85 | passes |
-| adaboost | 0.10 | 0.2% | −3.8% | 211 | 50.1% | 0.70 | passes |
-| knn | 0.08 | 0.3% | −21.2% | 448 | 52.4% | 0.74 | passes |
-| rf_direction | 0.05 | 0.1% | −6.3% | 210 | 50.1% | 0.70 | passes |
+| logistic | 0.56 | 3.3% | −7.7% | 415 | 50.3% | 0.79 | passes |
+| cart | 0.52 | 5.0% | −14.7% | 120 | 51.6% | 0.82 | passes |
+| lda | 0.40 | 1.7% | −7.0% | 437 | 50.4% | 0.78 | passes |
+| rf_direction | 0.13 | 0.4% | −6.2% | 205 | 50.0% | 0.70 | passes |
+| adaboost | 0.06 | 0.1% | −4.1% | 204 | 49.7% | 0.70 | passes |
+| knn | 0.06 | 0.1% | −21.2% | 438 | 52.3% | 0.74 | passes |
+| mlp | −0.07 | −6.9% | −53.1% | 585 | 52.7% | 5.32 | passes |
 
-An uninformative forecast scores `ln(2)`, about 0.693, on log loss. Four things to read
-out of that table.
+An uninformative forecast scores `ln(2)`, about 0.693, on log loss. Four things to read out
+of that table.
 
-The leaky row and the buy-and-hold row belong together. A model that is 99.5% accurate
-still returns less than buying Bitcoin and leaving it alone, because being 99.5% accurate
+The leaky row and the buy-and-hold row belong together. A model that is 99.7% accurate
+still returns less than buying Bitcoin and leaving it alone, because being 99.7% accurate
 about today's moving-average state tells you nothing whatsoever about tomorrow's price.
 Close the leak and accuracy drops to about 50%, which is the honest difficulty of the
 problem.
@@ -107,22 +109,29 @@ Nothing beats buy-and-hold, now across nine model families rather than one. For 
 trend signals on BTC from 2021 to 2026 that is the correct answer, and it gets reported
 rather than tuned away.
 
-The random forest comes last among the models. The original selects it, and on an honest
-evaluation across the same nine families it produces the weakest risk-adjusted return of
-the set. Not because random forests are a poor choice in general, but because the
+The random forest sits near the bottom, at 0.13 against buy-and-hold's 1.02. The original
+selects it, and on an honest evaluation across the same nine families it lands in the
+bottom third. Not because random forests are a poor choice in general, but because the
 selection that picked it was made on a leaked target where every family would have scored
 in the nineties, so it was not measuring what it appeared to.
 
 The accuracy column and the log-loss column disagree, and log loss is the one to trust.
-`mlp` posts the best accuracy of any model at 55.6% and the best Sharpe at 0.82, yet its
-log loss of 1.36 is nearly twice what an uninformative forecast would score. It is not
-merely wrong sometimes, it is confidently wrong, and accuracy cannot see the difference
-because it only records which side of a threshold each forecast landed on. Log loss is a
-proper scoring rule and does notice.
+`mlp` has the second-highest accuracy in the table at 52.7% and the worst Sharpe of
+anything here, with a log loss above 5 against a 0.693 baseline. It is not occasionally
+wrong, it is confidently wrong, and accuracy cannot see the difference because it only
+records which side of a threshold each forecast landed on.
 
-Tuning does not rescue any of this. Grid search and Gaussian-process optimisation both
-leave nested out-of-sample accuracy near 50%, and the tuned forest's log loss settles at
-0.70 against that same 0.693 baseline.
+That row is also a cautionary tale about fitting, described in
+[the notebook](notebooks/01-leakage-audit.ipynb). An earlier version of this table had
+`mlp` at the *top* on 0.82 Sharpe and the best accuracy in the survey. That figure came
+from an optimiser which stopped because it hit its iteration cap rather than because it
+had converged, and it warned about that on every fold. Letting it converge moved it from
+best to last. Log loss had already flagged it while accuracy still looked fine, which is
+the whole argument for watching a proper scoring rule.
+
+Tuning does not rescue any of this either. Grid search and Gaussian-process optimisation
+both leave nested out-of-sample accuracy near 50%, and the tuned forest's log loss settles
+at 0.70 against that same baseline.
 
 ## Repository layout
 

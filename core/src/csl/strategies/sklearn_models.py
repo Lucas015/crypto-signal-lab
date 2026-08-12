@@ -341,6 +341,21 @@ class NeuralNetDirection(SklearnDirection):
 
     Deliberately small. On roughly 1,500 daily bars, capacity is not the binding
     constraint and a wide network simply memorises the training fold faster.
+
+    **Solved with lbfgs, and the reason is a cautionary tale.** This started on `adam`
+    with `max_iter=1500`, which emitted a ConvergenceWarning on every fold: the optimiser
+    was stopping because it ran out of iterations, not because it had found a minimum.
+    Left that way, this strategy reported the best Sharpe in the whole survey at 0.81 and
+    the best accuracy at 55.2%. Allowing it to converge, by switching to the solver
+    scikit-learn recommends for small datasets, takes it to a Sharpe of -0.05 and a log
+    loss of 4.97 against the 0.693 of an uninformative forecast.
+
+    So the strongest apparent result in the comparison was an artifact of a half-fitted
+    model. Worth noticing that log loss had already flagged it, at 1.39 while its accuracy
+    looked fine, which is the argument for watching a proper scoring rule rather than
+    accuracy alone.
+
+    The iteration budget is measured, not guessed. See `build_estimator`.
     """
 
     needs_scaling = True
@@ -356,7 +371,16 @@ class NeuralNetDirection(SklearnDirection):
         return MLPClassifier(
             hidden_layer_sizes=(int(self.hidden_units),),
             alpha=self.alpha,
-            max_iter=1500,
+            # lbfgs rather than adam: converges on a sample this small, where adam does
+            # not within any reasonable iteration budget. See the class docstring for what
+            # a non-converged fit did to the reported numbers.
+            solver="lbfgs",
+            # Generous, and measured rather than guessed. Across five walk-forward folds
+            # lbfgs needs 176, 453, 875, 6960 and 3909 iterations: the later folds train
+            # on more history and take far longer to settle. A cap of 1500 silently
+            # truncated the last two, which is exactly how this strategy came to report
+            # the best Sharpe in the survey on a half-fitted model.
+            max_iter=10_000,
             random_state=self.random_state,
         )
 

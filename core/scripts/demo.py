@@ -84,9 +84,27 @@ def main() -> None:
     )
     print(
         f"rf_direction, predicting something that has not happened yet, scores "
-        f"{honest.oos_accuracy:.1%}. That is the real difficulty of the problem, and "
-        "none of the nine families above clears buy-and-hold."
+        f"{honest.oos_accuracy:.1%}. That is the real difficulty of the problem."
     )
+
+    # Derived, never asserted. An earlier version hardcoded "none of them beats
+    # buy-and-hold", which quietly became false the day one of them edged past it on a
+    # later slice of data. A claim the table can contradict has to be computed from the
+    # table.
+    hold = table.loc["buy_and_hold"]
+    beat = table[(table["sharpe"] > hold["sharpe"]) & (table.index != "buy_and_hold")]
+    beat = beat[~beat["leakage_flagged"].astype(bool)]
+    if beat.empty:
+        print("No strategy here clears buy-and-hold on risk-adjusted return.")
+    else:
+        names = ", ".join(beat.index)
+        print(
+            f"{names} edge buy-and-hold on Sharpe "
+            f"({beat['sharpe'].max():.2f} against {hold['sharpe']:.2f}), by a margin well "
+            f"inside the noise of a single sample. Note the CAGR column while reading "
+            f"that: {beat['cagr'].max():.1%} against {hold['cagr']:.1%}. The higher Sharpe "
+            "comes from taking far less risk, not from making more money."
+        )
     print("Accuracy on a contemporaneous label is arithmetic, not a forecast.\n")
 
 
