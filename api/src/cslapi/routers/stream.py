@@ -93,6 +93,16 @@ async def _send_snapshot(
     should still leave the client attached to the tick stream rather than dropping
     the connection over a snapshot.
     """
+    # Seed the feed's bar history for this product before anything else. Startup only
+    # warms the default product, so without this the live indicator recompute returns
+    # nothing for every other market and the meter falls back to the static per-bar
+    # value while still claiming to update live. `bars` is cached, so this is cheap
+    # after the first subscriber.
+    try:
+        feed.set_history(product, await engine.bars(product, interval))
+    except Exception as exc:  # noqa: BLE001 - indicators are a nicety, the stream is not
+        logger.warning("could not seed live history for %s: %s", product, exc)
+
     try:
         signal = await engine.latest_signal(product, interval, strategy)
     except EngineError as exc:

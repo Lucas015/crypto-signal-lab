@@ -44,14 +44,31 @@ const INITIAL: StreamState = {
 /** Reconnect backoff in ms, capped. Index is the attempt count. */
 const BACKOFF = [1000, 2000, 4000, 8000, 15000, 30000];
 
+/**
+ * Subscribe to the live feed for one product and strategy.
+ *
+ * Switching either tears the socket down and opens a new one, and the state has to
+ * come back blank rather than showing the previous market's price. Two mechanisms do
+ * that between them, and both are needed:
+ *
+ * `active` is local to a single run of the effect. When the subscription changes, the
+ * old run's cleanup sets its own flag false, so a message still in flight from the
+ * socket being replaced cannot write into the new subscription's state. A ref would
+ * not work here, because every run shares one ref and the new run would immediately
+ * re-enable the old closure.
+ *
+ * `key` records which subscription the stored state belongs to. Every patch stamps
+ * the current one and starts from `INITIAL` when the stored key belongs to a previous
+ * subscription, which is what clears the old market's numbers on the first message of
+ * the new one. Rendering then reads through `key` too, so the gap between switching
+ * and the first message shows a blank panel rather than stale data.
+ *
+ * Neither of these sets state synchronously in the effect body, which would cost an
+ * extra render pass on every switch.
+ */
 export function useStream(product: string, strategy: string): StreamState {
   const subscription = `${product}|${strategy}`;
 
-  // The subscription key travels *inside* the state. Resetting to INITIAL on change
-  // is then a derivation at the end of this hook rather than a synchronous setState
-  // in the effect body, which would cost an extra render pass every time the user
-  // switches strategy. It also means a late message from a socket we have already
-  // replaced cannot write into the new subscription's state.
   const [state, setState] = useState<StreamState & { key: string }>({
     ...INITIAL,
     key: subscription,
@@ -59,17 +76,22 @@ export function useStream(product: string, strategy: string): StreamState {
   const socket = useRef<WebSocket | null>(null);
   const attempt = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closedByUs = useRef(false);
 
   useEffect(() => {
-    closedByUs.current = false;
+    // Scoped to this run of the effect, so a superseded socket goes quiet for good.
+    let active = true;
 
-    /** Apply an update only if it belongs to the current subscription. */
     const patch = (fn: (s: StreamState) => StreamState) =>
-      setState((s) => (s.key === subscription ? { ...fn(s), key: s.key } : s));
+      setState((previous) => {
+        if (!active) return previous;
+        // Anything stored under a different subscription belongs to the market we
+        // just navigated away from, so build on a clean slate instead.
+        const base = previous.key === subscription ? previous : INITIAL;
+        return { ...fn(base), key: subscription };
+      });
 
     const connect = () => {
-      if (closedByUs.current) return;
+      if (!active) return;
 
       const ws = new WebSocket(wsUrl("/ws/stream", { product, strategy }));
       socket.current = ws;
@@ -92,6 +114,7 @@ export function useStream(product: string, strategy: string): StreamState {
             case "snapshot":
               return {
                 ...s,
+                socketOpen: true,
                 feedConnected: message.feed_connected,
                 signalPosition: message.signal_position,
                 signalAsOf: message.signal_as_of,
@@ -103,6 +126,7 @@ export function useStream(product: string, strategy: string): StreamState {
             case "tick":
               return {
                 ...s,
+                socketOpen: true,
                 feedConnected: true,
                 // Keep the prior price so the UI can flash direction on change.
                 previousPrice: s.price,
@@ -114,9 +138,9 @@ export function useStream(product: string, strategy: string): StreamState {
                 lastTickAt: Date.now(),
               };
             case "heartbeat":
-              return { ...s, feedConnected: message.feed_connected };
+              return { ...s, socketOpen: true, feedConnected: message.feed_connected };
             case "error":
-              return { ...s, error: message.message };
+              return { ...s, socketOpen: true, error: message.message };
             default:
               return s;
           }
@@ -129,8 +153,8 @@ export function useStream(product: string, strategy: string): StreamState {
       };
 
       ws.onclose = () => {
+        if (!active) return; // we closed it on purpose while switching
         patch((s) => ({ ...s, socketOpen: false, feedConnected: false }));
-        if (closedByUs.current) return;
         const delay = BACKOFF[Math.min(attempt.current, BACKOFF.length - 1)] ?? 30000;
         attempt.current += 1;
         timer.current = setTimeout(connect, delay);
@@ -140,16 +164,16 @@ export function useStream(product: string, strategy: string): StreamState {
     connect();
 
     return () => {
-      closedByUs.current = true;
+      active = false;
       if (timer.current) clearTimeout(timer.current);
-      // 1000 = normal closure, so the server logs a clean disconnect rather than
-      // an error on every strategy change.
-      socket.current?.close(1000, "component unmounted");
+      // 1000 = normal closure, so the server logs a clean disconnect rather than an
+      // error on every switch.
+      socket.current?.close(1000, "subscription changed");
       socket.current = null;
     };
   }, [product, strategy, subscription]);
 
-  // Until the socket for a new subscription reports in, show a clean slate rather
-  // than the previous market's price.
+  // Between switching and the first message of the new subscription, show a blank
+  // panel rather than the previous market's numbers.
   return state.key === subscription ? state : INITIAL;
 }

@@ -237,3 +237,32 @@ async def test_indicators_empty_without_seeded_history():
     await f._handle(_ticker("61000.00"))
 
     assert queue.get_nowait()["indicators"] == {}
+
+
+async def test_indicators_are_seeded_per_product_not_just_the_default(client):
+    """Startup only warms the default product, so a stream for any other market has to
+    seed its own history.
+
+    Without this the live recompute returns nothing for ETH and SOL, and the crossover
+    meter silently falls back to the static per-bar value while still advertising that it
+    updates live. A panel that claims to be live and is not is worse than one that says
+    it is waiting.
+    """
+    feed = client.app.state.feed
+    hub = client.app.state.hub
+
+    # Nothing seeded for ETH-USD before anyone subscribes.
+    assert "ETH-USD" not in feed._history
+
+    with client.websocket_connect("/ws/stream?product=ETH-USD&strategy=sma_crossover") as ws:
+        assert ws.receive_json()["type"] == "snapshot"
+
+        assert "ETH-USD" in feed._history, "the stream did not seed its own product"
+
+        payload = client.portal.call(
+            feed._build_tick, "ETH-USD", 2000.0, {"price": "2000.0", "open_24h": "1900"}
+        )
+
+    assert payload["indicators"], "live indicators should be computable for ETH-USD"
+    assert "sma_gap_10_60" in payload["indicators"]
+    assert hub.subscriber_count("ETH-USD") == 0
