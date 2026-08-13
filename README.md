@@ -319,13 +319,27 @@ Once, in the Vercel dashboard:
    git-triggered build would deploy a site with no data in it and overwrite a good
    deployment with a broken one.
 
-Then add three repository secrets, under Settings, Secrets and variables, Actions:
+Then add three secrets:
 
 | Secret | Where to find it |
 | --- | --- |
-| `VERCEL_TOKEN` | Vercel account settings, Tokens, create one |
-| `VERCEL_ORG_ID` | Vercel project settings, General |
-| `VERCEL_PROJECT_ID` | Vercel project settings, General |
+| `VERCEL_TOKEN` | Vercel account settings, Tokens, create one. Scope it to the team that owns the project |
+| `VERCEL_ORG_ID` | Vercel project settings, General, or `.vercel/project.json` after `vercel link` |
+| `VERCEL_PROJECT_ID` | the same place |
+
+Only the token is a credential. The two IDs are addresses and are not sensitive.
+
+There are two places these can live, and the difference is easy to lose an afternoon to.
+**Repository secrets**, under Settings then Secrets and variables then Actions, are visible
+to every job. **Environment secrets**, under Settings then Environments, are visible only to
+a job that names that environment. This workflow declares `environment: production`, so
+either works: put them in an environment called `production`, or as repository secrets and
+delete that line from the workflow.
+
+If the names do not line up, every secret resolves to an empty string and the deploy step
+stops with a message naming which ones it could not see. It cannot tell you they exist but
+are out of scope, because from inside the job there is genuinely no difference between a
+secret that is absent and one it is not allowed to read.
 
 With those in place, [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
 deploys on three triggers.

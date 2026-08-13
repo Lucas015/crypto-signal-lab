@@ -46,6 +46,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
+    # Opts this job into the `production` environment, which is what makes environment
+    # secrets visible to it. Without this line they resolve to null and the job cannot see
+    # them at all, even though they are plainly there in the settings UI. The name has to
+    # match the environment exactly.
+    #
+    # If you would rather keep the credentials as plain repository secrets, under Settings
+    # then Secrets and variables then Actions, delete this and they will be picked up
+    # without it.
+    environment: production
+
     steps:
       - uses: actions/checkout@v4
 
@@ -143,9 +153,19 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "VERCEL_TOKEN is not set, so there is nothing to deploy to."
-            echo "See the Deployment section of the README for the three secrets needed."
+          missing=""
+          [ -z "$VERCEL_TOKEN" ]      && missing="$missing VERCEL_TOKEN"
+          [ -z "$VERCEL_ORG_ID" ]     && missing="$missing VERCEL_ORG_ID"
+          [ -z "$VERCEL_PROJECT_ID" ] && missing="$missing VERCEL_PROJECT_ID"
+          if [ -n "$missing" ]; then
+            echo "Cannot deploy. These are empty:$missing"
+            echo
+            echo "If all three are empty and you can see them in the settings UI, they are"
+            echo "probably environment secrets while this job is not requesting that"
+            echo "environment. Either add 'environment: <name>' to this job, or move them"
+            echo "to Settings, Secrets and variables, Actions, Repository secrets."
+            echo
+            echo "If only some are empty, check the names character by character."
             exit 1
           fi
           npx --yes vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
