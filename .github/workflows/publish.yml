@@ -63,15 +63,15 @@ jobs:
     environment: Production
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: core/pyproject.toml
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
@@ -84,7 +84,7 @@ jobs:
       # Candles are cached to disk by csl.data.load_cached, so a warm cache means the
       # exchange is only asked for what is genuinely new.
       - name: Cache market data
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: core/data/cache
           key: candles-${{ github.run_id }}
@@ -101,7 +101,7 @@ jobs:
       # couple of minutes.
       - name: Cache the precomputed data
         id: data
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: web/public/data
           key: >-
