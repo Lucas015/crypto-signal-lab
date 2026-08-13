@@ -305,7 +305,10 @@ Once, in the Vercel dashboard:
 1. **Add New Project**, then import this repository. Vercel works with private repositories
    on the free plan, so the repo does not have to be public.
 2. Set **Root Directory** to `web`. This is the step people miss, and without it the build
-   fails because the repository root has no `package.json`.
+   fails because the repository root has no `package.json`. Note that the workflow's deploy
+   step then runs from the repository *root* rather than from `web`, because `vercel build`
+   applies this setting itself and doing both gives an ENOENT naming a doubled `web/web`
+   path.
 3. Leave the framework as the detected Next.js, and leave the build and output settings
    alone.
 4. Leave `NEXT_PUBLIC_API_BASE` **unset**. Empty means "read the static JSON". Set it only

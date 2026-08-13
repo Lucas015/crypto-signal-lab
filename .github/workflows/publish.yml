@@ -135,20 +135,25 @@ jobs:
           print(f"{len(files)} files, {size:.2f} MB, all parse strictly")
           PY
 
+      # Warms node_modules and the setup-node cache. `vercel build` would install on its
+      # own, but doing it here means a dependency problem surfaces before the deploy
+      # credentials are even used.
       - name: Install dependencies
         working-directory: web
         run: npm ci
 
-      # NEXT_PUBLIC_API_BASE is deliberately absent, which is what selects static mode.
-      - name: Build
-        working-directory: web
+      # Run from the repository root, NOT from web/. The Vercel project has its Root
+      # Directory set to `web`, and `vercel build` applies that itself, so running these
+      # from inside web/ makes it look for web/web/package.json and fail with an ENOENT
+      # naming a doubled path.
+      #
+      # There is no separate `npm run build` step, because `vercel build` runs the
+      # framework build itself and doing both would build the site twice.
+      # NEXT_PUBLIC_API_BASE is deliberately absent throughout, which is what selects
+      # static mode.
+      - name: Deploy to Vercel
         env:
           NEXT_TELEMETRY_DISABLED: "1"
-        run: npm run build
-
-      - name: Deploy to Vercel
-        working-directory: web
-        env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
