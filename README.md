@@ -3,9 +3,9 @@
 A research harness for crypto trading signals, built so that label leakage is hard to
 commit and impossible to hide.
 
-**[Open the live dashboard](https://crypto-signal-lab-beige.vercel.app)** to see the results without installing anything.
-It runs on live Coinbase data for BTC, ETH and SOL, and refreshes nightly after the
-daily bar closes.
+**[Open the live dashboard](https://crypto-signal-lab-beige.vercel.app)** to see the
+results without installing anything. It runs on live Coinbase data for BTC, ETH and SOL,
+and refreshes nightly once the daily bar closes.
 
 It started with the lecture notes for Module 7, Lesson 4 of *Machine Learning in
 Finance*, part of the MSc in Financial Engineering at WorldQuant University. The lesson
@@ -117,9 +117,9 @@ documented somewhere.
 
 Three ways in, in increasing order of effort.
 
-The **[live dashboard](https://crypto-signal-lab-beige.vercel.app)** needs nothing from you. Pick a market and a strategy and
-read the numbers, including the deliberately broken one so you can see what leakage looks
-like from the outside.
+The **[live dashboard](https://crypto-signal-lab-beige.vercel.app)** needs nothing from
+you. Pick a market and a strategy and read the numbers, including the deliberately broken
+one, so you can see what leakage looks like from the outside.
 
 `make up` brings the whole stack up locally, models and all, and is described under
 [Run the whole thing](#run-the-whole-thing).
