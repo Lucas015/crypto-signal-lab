@@ -3,12 +3,14 @@
 A research harness for crypto trading signals, built so that label leakage is hard to
 commit and impossible to hide.
 
-The project started life as a graduate financial-engineering exercise on machine
-learning for trading signals, the familiar one where you train a classifier to predict
-Bitcoin's direction and it comes back with accuracy in the low nineties. As a tour of
-the pipeline the exercise does its job well: moving averages, technical features,
-model selection, hyperparameter search. What it leaves open is the question of why
-that accuracy figure is so high, and what you find if you go looking.
+It started with the lecture notes for Module 7, Lesson 4 of *Machine Learning in
+Finance*, part of the MSc in Financial Engineering at WorldQuant University. The lesson
+builds the familiar thing: a classifier that predicts Bitcoin's direction from technical
+features, selected across nine model families and tuned by grid search, reporting
+accuracy in the low nineties. As a tour of the pipeline it does its job well. Moving
+averages, technical features, model selection, hyperparameter search, all of it in one
+place. What it leaves open is why that accuracy figure is so high, and what you find if
+you go looking.
 
 This repository is what I found. It keeps the same construction, follows the number
 back to its source, and builds out the tooling the question turns out to need:
@@ -19,11 +21,11 @@ and considerably more useful.
 > Research and educational software. Nothing here is financial advice, and no output
 > is a recommendation to trade.
 
-## If you were in the class
+## If you took the same lesson
 
-You will recognise this one. We trained a classifier to call Bitcoin's direction, tuned it,
-and it came back somewhere in the nineties. Mine did too. I could not leave it alone, and
-this repository is where that went.
+You will recognise this one. Module 7, Lesson 4. We trained a classifier to call Bitcoin's
+direction, tuned it, and it came back somewhere in the nineties. Mine did too. I could not
+leave it alone, and this repository is where that went.
 
 The short version: that accuracy is real arithmetic and no forecasting whatsoever. The
 target is `SMA10 > SMA60` measured at time *t*, and the feature matrix contains those same
@@ -552,12 +554,17 @@ cost-aware, risk-adjusted return is.
 
 ## Provenance
 
-The starting point was a lesson from a graduate financial-engineering programme
-covering classifier-based trading signals on Bitcoin. This repository reproduces none
-of that material. It is an independent implementation written from scratch, extending
-the topic in the direction the lesson raises without pursuing: where the accuracy
-comes from, how to detect it mechanically, and what the honest result looks like once
-it has been removed.
+The starting point was the lecture notes for Module 7, Lesson 4 of *Machine Learning
+in Finance*, part of the MSc in Financial Engineering at WorldQuant University. That is
+an attribution and nothing more. None of the course material is reproduced here, not the
+notes, not the notebooks, not the data, and none of it is redistributed in any form. It
+stays where it belongs, with the people who wrote it.
+
+What is here is an independent implementation written from scratch, extending the topic
+in the direction the lesson raises without pursuing: where the accuracy comes from, how
+to detect it mechanically, and what the honest result looks like once it has been
+removed. If you want the lesson itself, you will need to be enrolled, which is as it
+should be.
 
 The techniques involved are long established and publicly documented, including
 moving-average crossovers, RSI, random forests, Bayesian hyperparameter optimisation,
