@@ -545,6 +545,31 @@ underspecified without saying where it came from.
 endpoint, rate-limits aggressively, and returns adjusted series that change retroactively,
 which is fine for a notebook and unusable behind a service.
 
+## Security notes
+
+Nothing here handles money, holds credentials, or accepts user input beyond a product name
+checked against an allow-list. A few things are still worth stating plainly, since you may
+run this on your own machine.
+
+**Both published ports bind to loopback.** Docker publishes on every interface by default,
+and `make notebook` starts JupyterLab with authentication disabled. On any other interface
+that would hand arbitrary code execution to everyone sharing your network. Tokenless is
+acceptable only because nothing off-host can reach it. If you change `CSL_BIND`, put
+authentication back first.
+
+**The API allow-lists products.** Without that, any caller could make the service fetch
+arbitrary symbols from the exchange on demand. It also caps concurrent model fits, because
+a fit is CPU-bound and a burst of cold requests would otherwise take the whole machine.
+
+**Workflow tokens are read-only.** Neither workflow needs to write to the repository, since
+the precomputed data is deliberately not committed. Deployment authenticates with the Vercel
+token instead. Nothing runs on `pull_request_target`, so a pull request from a fork can run
+the tests but cannot reach any secret.
+
+**The only real credential is `VERCEL_TOKEN`.** The two Vercel IDs are addresses, not
+secrets. If the token leaks, revoke it in Vercel and create another; nothing else needs
+rotating.
+
 ## Licence
 
 MIT. Market data fetched at runtime belongs to the exchange that served it and is not

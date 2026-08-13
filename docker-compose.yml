@@ -67,10 +67,18 @@ services:
     image: nginx:1.27-alpine
     container_name: csl_nginx
     ports:
+      # Bound to loopback deliberately. Docker publishes on every interface by default,
+      # which would put a service that fits models on demand in front of anyone sharing
+      # your network: read-only, but a free way to pin your CPU. This is a development
+      # stack, so it listens where a development stack should.
+      #
       # Configurable, because 8080 is the most contended port on a developer machine.
       # Default 3200 sits in the same band as other local project proxies and was free
       # here. Override with CSL_PORT in .env or on the command line.
-      - "${CSL_PORT:-3200}:80"
+      #
+      # To reach it from another device on purpose, set CSL_BIND=0.0.0.0 and understand
+      # that you are publishing it.
+      - "${CSL_BIND:-127.0.0.1}:${CSL_PORT:-3200}:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
@@ -90,14 +98,21 @@ services:
     container_name: csl_notebook
     working_dir: /app/notebooks
     ports:
+      # Loopback only, and this one is not negotiable. The command below starts Jupyter
+      # with authentication disabled, so on any other interface it would hand arbitrary
+      # code execution on this machine to everyone sharing the network. Tokenless is fine
+      # precisely because nothing off-host can reach it.
+      #
       # 8889 rather than 8888, which any other Jupyter on the machine will already hold.
-      - "${CSL_NOTEBOOK_PORT:-8889}:8888"
+      - "127.0.0.1:${CSL_NOTEBOOK_PORT:-8889}:8888"
     volumes:
       - ./core/src:/app/core/src
       - ./notebooks:/app/notebooks
       - csl_data:/app/core/data/cache
     # matplotlib and jupyter live in core's `notebooks` extra, which the API image
     # does not install — added here rather than bloating the service image.
+    # No token, which is safe only because the port above is bound to loopback. If you
+    # ever publish this on another interface, put authentication back first.
     command: >
       sh -c "pip install -q -e '/app/core[notebooks]' &&
              jupyter lab --ip=0.0.0.0 --port=8888 --no-browser

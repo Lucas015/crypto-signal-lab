@@ -11,6 +11,11 @@ defaults:
   run:
     working-directory: core
 
+# Read-only. This workflow tests and lints; it has no reason to be able to
+# write to the repository, and a compromised action in it should not be able to.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

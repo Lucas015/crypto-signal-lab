@@ -36,6 +36,12 @@ on:
 
   workflow_dispatch: {}
 
+# Read-only. Deployment happens through the Vercel token, not through
+# GITHUB_TOKEN, and nothing here writes to the repository: the data is deliberately not
+# committed.
+permissions:
+  contents: read
+
 concurrency:
   # A manual run during a scheduled one would race to deploy. Newest wins.
   group: publish
