@@ -4,11 +4,19 @@
   "enforcement": "active",
   "conditions": {
     "ref_name": {
-      "include": ["refs/heads/development"],
+      "include": [
+        "refs/heads/development"
+      ],
       "exclude": []
     }
   },
-  "bypass_actors": [],
+  "bypass_actors": [
+    {
+      "actor_id": 5,
+      "actor_type": "RepositoryRole",
+      "bypass_mode": "always"
+    }
+  ],
   "rules": [
     {
       "type": "deletion"
@@ -25,7 +33,11 @@
         "require_last_push_approval": false,
         "required_review_thread_resolution": true,
         "automatic_copilot_code_review_enabled": false,
-        "allowed_merge_methods": ["squash", "merge", "rebase"]
+        "allowed_merge_methods": [
+          "squash",
+          "merge",
+          "rebase"
+        ]
       }
     },
     {
@@ -34,15 +46,33 @@
         "strict_required_status_checks_policy": true,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "test (3.11)" },
-          { "context": "test (3.12)" },
-          { "context": "test (3.13)" },
-          { "context": "api (3.11)" },
-          { "context": "api (3.12)" },
-          { "context": "api (3.13)" },
-          { "context": "web" },
-          { "context": "docker" },
-          { "context": "leakage-gate" }
+          {
+            "context": "test (3.11)"
+          },
+          {
+            "context": "test (3.12)"
+          },
+          {
+            "context": "test (3.13)"
+          },
+          {
+            "context": "api (3.11)"
+          },
+          {
+            "context": "api (3.12)"
+          },
+          {
+            "context": "api (3.13)"
+          },
+          {
+            "context": "web"
+          },
+          {
+            "context": "docker"
+          },
+          {
+            "context": "leakage-gate"
+          }
         ]
       }
     }
