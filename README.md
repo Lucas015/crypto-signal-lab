@@ -3,6 +3,10 @@
 A research harness for crypto trading signals, built so that label leakage is hard to
 commit and impossible to hide.
 
+**[Open the live dashboard](https://crypto-signal-lab-beige.vercel.app)** to see the results without installing anything.
+It runs on live Coinbase data for BTC, ETH and SOL, and refreshes nightly after the
+daily bar closes.
+
 It started with the lecture notes for Module 7, Lesson 4 of *Machine Learning in
 Finance*, part of the MSc in Financial Engineering at WorldQuant University. The lesson
 builds the familiar thing: a classifier that predicts Bitcoin's direction from technical
@@ -110,6 +114,18 @@ documented somewhere.
 | Leakage | spotted by eye, sometimes | three automated checks in CI |
 
 ## Start here
+
+Three ways in, in increasing order of effort.
+
+The **[live dashboard](https://crypto-signal-lab-beige.vercel.app)** needs nothing from you. Pick a market and a strategy and
+read the numbers, including the deliberately broken one so you can see what leakage looks
+like from the outside.
+
+`make up` brings the whole stack up locally, models and all, and is described under
+[Run the whole thing](#run-the-whole-thing).
+
+And the notebook below is the argument itself, which is the one worth your time if you
+want to know why any of it is true.
 
 [notebooks/01-leakage-audit.ipynb](notebooks/01-leakage-audit.ipynb) is the full
 audit, executed with its outputs intact. It reproduces the 99.7%, shows exactly where
@@ -267,6 +283,10 @@ pytest
 ```
 
 ## Deployment
+
+The site is live at **[crypto-signal-lab-beige.vercel.app](https://crypto-signal-lab-beige.vercel.app)**, deployed from
+`development` by the publish workflow. The rest of this section is how that works, and
+how to point it at your own Vercel project.
 
 The service and the published site are two different things, and the difference is worth
 understanding before you clone this.
