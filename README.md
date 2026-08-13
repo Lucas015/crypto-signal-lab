@@ -53,9 +53,9 @@ A few things you might find worth a look:
 but because the comparison that chose it ran on a leaked target where every family scored in
 the nineties, so it was never measuring what it appeared to.
 
-**The multi-layer perceptron nearly fooled me too.** It reported the best Sharpe in the whole
-survey until I noticed its optimiser was stopping because it ran out of iterations rather
-than because it had converged. Letting it converge moved it from best to last.
+**The multi-layer perceptron nearly fooled me too.** It reported the best Sharpe in the
+whole survey, until I noticed its optimiser was stopping because it ran out of iterations
+rather than because it had converged. Letting it converge moved it from best to last.
 
 **Log loss caught that before anything else did**, while accuracy still looked respectable.
 That alone changed how I read a classification report.
@@ -284,8 +284,9 @@ pytest
 
 ## Deployment
 
-The site is live at **[crypto-signal-lab-beige.vercel.app](https://crypto-signal-lab-beige.vercel.app)**, deployed from
-`development` by the publish workflow. The rest of this section is how that works, and
+The site is live at
+[crypto-signal-lab-beige.vercel.app](https://crypto-signal-lab-beige.vercel.app),
+deployed from `development` by the publish workflow. The rest of this section is how that works, and
 how to point it at your own Vercel project.
 
 The service and the published site are two different things, and the difference is worth
