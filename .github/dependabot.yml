@@ -1,0 +1,136 @@
+# Dependency updates.
+#
+# Dependabot alerts and security fixes are repository settings and need no file. This file
+# is only for routine version bumps, which do not happen at all without it, so without this
+# the pins here would quietly age until a security advisory forced the issue.
+#
+# Five ecosystems, because this is a monorepo and Dependabot looks for manifests at exact
+# paths rather than searching: two Python packages, the web app, both Dockerfiles, and the
+# workflow actions themselves. That last one is the easiest to forget and the one most
+# likely to go stale, since nothing breaks when actions/checkout@v4 falls behind.
+#
+# Everything is grouped and weekly on purpose. Ungrouped daily updates on a repo this size
+# produce a dozen open pull requests inside a week, which trains you to ignore them, and an
+# ignored dependency pull request is worse than none. Minor and patch bumps arrive as one
+# pull request per ecosystem. Majors come separately, because those are the ones that
+# actually need reading.
+#
+# Note what merging one does: `publish.yml` watches `core/**` and `web/**`, so a merged bump
+# in either triggers a rebuild and a redeploy. That is intended, and it means CI passing on
+# the pull request is the thing standing between a bad bump and the live site.
+
+version: 2
+
+updates:
+  # The research library. Everything published rests on these, so a silent behavioural
+  # change in scikit-learn or pandas would move every number in the README.
+  - package-ecosystem: "pip"
+    directory: "/core"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+      time: "07:00"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ":arrow_up: chore"
+      prefix-development: ":arrow_up: chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "python"
+    groups:
+      core-safe:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # The API service. Depends on core as a path install, which Dependabot ignores, so only
+  # its own dependencies are covered here.
+  - package-ecosystem: "pip"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+      time: "07:00"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ":arrow_up: chore"
+      prefix-development: ":arrow_up: chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "python"
+    groups:
+      api-safe:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # The dashboard. Much the largest tree, and the only one with a lockfile, so this is where
+  # security advisories will surface. Next and React majors are deliberately left ungrouped:
+  # they need reading rather than merging.
+  - package-ecosystem: "npm"
+    directory: "/web"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+      time: "07:00"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ":arrow_up: chore"
+      prefix-development: ":arrow_up: chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "javascript"
+    groups:
+      web-safe:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Base images. Both are pinned to a specific tag, which is why they need updating at all:
+  # a floating tag would drift on its own, and drifting silently is the worse failure.
+  - package-ecosystem: "docker"
+    directories:
+      - "/api"
+      - "/web"
+    schedule:
+      interval: "monthly"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: ":arrow_up: chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "docker"
+
+  # Workflow actions. Nothing tells you these are stale, and they run with access to the
+  # Vercel token in the publish job, so an unmaintained action is a real exposure rather
+  # than a tidiness problem.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      timezone: "Africa/Johannesburg"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: ":arrow_up: chore"
+      include: "scope"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    groups:
+      actions:
+        patterns:
+          - "*"
