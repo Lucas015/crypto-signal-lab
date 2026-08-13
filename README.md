@@ -19,6 +19,48 @@ and considerably more useful.
 > Research and educational software. Nothing here is financial advice, and no output
 > is a recommendation to trade.
 
+## If you were in the class
+
+You will recognise this one. We trained a classifier to call Bitcoin's direction, tuned it,
+and it came back somewhere in the nineties. Mine did too. I could not leave it alone, and
+this repository is where that went.
+
+The short version: that accuracy is real arithmetic and no forecasting whatsoever. The
+target is `SMA10 > SMA60` measured at time *t*, and the feature matrix contains those same
+moving averages, so the sign of one column reproduces the label for 100.000% of rows. The
+model is being asked to rediscover an inequality it was handed. A two-line pandas expression
+scores 100% and needs no training at all.
+
+Once that is fixed, three more things turn out to be inflating the number, and each one is
+measured here in isolation rather than asserted:
+
+- the shuffled train/test split, worth about 10 points of accuracy on its own
+- reporting a hyperparameter search's own best score as performance, worth another 4
+- a backtest that charges nothing to trade and fills at a price nobody could have traded at
+
+Close all four and the honest answer is **50.1%**, with none of nine model families beating
+buy-and-hold once costs are paid. Less exciting, and considerably more useful.
+
+A few things you might find worth a look:
+
+**The random forest we all settled on comes near the bottom.** Not because forests are bad,
+but because the comparison that chose it ran on a leaked target where every family scored in
+the nineties, so it was never measuring what it appeared to.
+
+**The multi-layer perceptron nearly fooled me too.** It reported the best Sharpe in the whole
+survey until I noticed its optimiser was stopping because it ran out of iterations rather
+than because it had converged. Letting it converge moved it from best to last.
+
+**Log loss caught that before anything else did**, while accuracy still looked respectable.
+That alone changed how I read a classification report.
+
+If you want to run it, `make up` is the whole thing, or open
+[the notebook](notebooks/01-leakage-audit.ipynb) and read it like a writeup. If you find
+something I have got wrong, an issue with a failing test is the most welcome kind of
+contribution there is: a new leakage detector catching a mistake the current three miss
+would be better still. And if you took the same exercise somewhere else and got a different
+answer, I would genuinely like to know why.
+
 ## Where the number comes from
 
 The construction defines its target like this:
