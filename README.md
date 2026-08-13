@@ -286,8 +286,8 @@ pytest
 
 The site is live at
 [crypto-signal-lab-beige.vercel.app](https://crypto-signal-lab-beige.vercel.app),
-deployed from `development` by the publish workflow. The rest of this section is how that works, and
-how to point it at your own Vercel project.
+deployed from `development` by the publish workflow. The rest of this section is how that
+works, and how to point it at your own Vercel project.
 
 The service and the published site are two different things, and the difference is worth
 understanding before you clone this.
