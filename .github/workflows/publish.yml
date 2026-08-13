@@ -46,15 +46,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
-    # Opts this job into the `production` environment, which is what makes environment
+    # Opts this job into the `Production` environment, which is what makes environment
     # secrets visible to it. Without this line they resolve to null and the job cannot see
-    # them at all, even though they are plainly there in the settings UI. The name has to
-    # match the environment exactly.
+    # them at all, even though they are plainly there in the settings UI. The name is
+    # case-sensitive and has to match the environment exactly, capital P included.
     #
     # If you would rather keep the credentials as plain repository secrets, under Settings
     # then Secrets and variables then Actions, delete this and they will be picked up
     # without it.
-    environment: production
+    environment: Production
 
     steps:
       - uses: actions/checkout@v4

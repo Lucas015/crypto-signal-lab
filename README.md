@@ -332,9 +332,10 @@ Only the token is a credential. The two IDs are addresses and are not sensitive.
 There are two places these can live, and the difference is easy to lose an afternoon to.
 **Repository secrets**, under Settings then Secrets and variables then Actions, are visible
 to every job. **Environment secrets**, under Settings then Environments, are visible only to
-a job that names that environment. This workflow declares `environment: production`, so
-either works: put them in an environment called `production`, or as repository secrets and
-delete that line from the workflow.
+a job that names that environment. This workflow declares `environment: Production`, so
+either works: put them in an environment called `Production`, spelled exactly that way
+since the name is case-sensitive, or as repository secrets and delete that line from the
+workflow.
 
 If the names do not line up, every secret resolves to an empty string and the deploy step
 stops with a message naming which ones it could not see. It cannot tell you they exist but
