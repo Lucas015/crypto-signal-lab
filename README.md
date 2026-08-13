@@ -480,7 +480,11 @@ contributed strategy that leaks will fail CI without anyone reviewing it by hand
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Adding a strategy is the main way in:
+`development` is protected, so changes arrive by pull request: branch, push, open a PR, and
+CI plus a review gate it. Merging is also what deploys, since the publish workflow fires on
+a push to that branch. See [CONTRIBUTING.md](CONTRIBUTING.md) for the detail.
+
+Adding a strategy is the main way in:
 
 ```python
 from csl.strategies import Strategy, register

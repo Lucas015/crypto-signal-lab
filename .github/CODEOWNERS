@@ -1,0 +1,13 @@
+# Every pull request requests a review from the owner. Combined with the ruleset on
+# `development`, which requires an approving review, nothing reaches that branch without
+# someone having looked at it.
+*       @Lucas015
+
+# Called out separately because a change here can invalidate every number the project
+# publishes, and because these are the files where a mistake looks like a result.
+/core/src/csl/features.py      @Lucas015
+/core/src/csl/labels.py        @Lucas015
+/core/src/csl/cv.py            @Lucas015
+/core/src/csl/backtest.py      @Lucas015
+/core/src/csl/diagnostics.py   @Lucas015
+/core/src/csl/tuning.py        @Lucas015

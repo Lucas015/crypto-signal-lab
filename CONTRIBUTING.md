@@ -45,6 +45,29 @@ that depends on calling the API at request time will work for you and not for an
 reading the published version. The [Deployment section of the README](README.md#deployment)
 covers why.
 
+## How a change gets in
+
+`development` is protected, so nothing lands on it directly. The flow is:
+
+```bash
+git switch -c my-idea        # branch off development
+# work, commit
+git push -u origin my-idea
+```
+
+Then open a pull request against `development`. CI runs on the PR: both test suites, ruff
+over the library and the notebooks, the web typecheck and lint, a Docker build, and the
+leakage gate. All of them have to pass, and the PR needs an approving review, before it can
+be merged.
+
+Merging is what deploys. The `publish` workflow fires on a push to `development`, which a
+merge is, so an approved and merged PR rebuilds the data and ships the site without anyone
+doing anything further.
+
+The leakage gate is worth knowing about before you push rather than after. It runs the
+causality checks against *every* registered strategy, including yours, so a feature builder
+that looks at future data fails the PR without a human having to spot it.
+
 ## Adding a strategy
 
 This is the main contribution path. Create a module under `core/src/csl/strategies/`,
