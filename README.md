@@ -7,8 +7,8 @@ commit and impossible to hide.
 results without installing anything. It runs on live Coinbase data for BTC, ETH and SOL,
 and refreshes nightly once the daily bar closes.
 
-It started with the lecture notes for Module 7, Lesson 4 of *Machine Learning in
-Finance*, part of the MSc in Financial Engineering at WorldQuant University. The lesson
+It started with the lecture notes for Module 7, Lesson 4 of _Machine Learning in
+Finance_, part of the MSc in Financial Engineering at WorldQuant University. The lesson
 builds the familiar thing: a classifier that predicts Bitcoin's direction from technical
 features, selected across nine model families and tuned by grid search, reporting
 accuracy in the low nineties. As a tour of the pipeline it does its job well. Moving
@@ -32,7 +32,7 @@ direction, tuned it, and it came back somewhere in the nineties. Mine did too. I
 leave it alone, and this repository is where that went.
 
 The short version: that accuracy is real arithmetic and no forecasting whatsoever. The
-target is `SMA10 > SMA60` measured at time *t*, and the feature matrix contains those same
+target is `SMA10 > SMA60` measured at time _t_, and the feature matrix contains those same
 moving averages, so the sign of one column reproduces the label for 100.000% of rows. The
 model is being asked to rediscover an inequality it was handed. A two-line pandas expression
 scores 100% and needs no training at all.
@@ -76,7 +76,7 @@ signal = (close.rolling(10).mean() > close.rolling(60).mean()).astype(int)
 ```
 
 and then hands the model a feature matrix that contains `close.rolling(10).mean()`
-under a different name. Because the label at time *t* is a deterministic function of a
+under a different name. Because the label at time _t_ is a deterministic function of a
 feature measured at the same instant, the model reaches 94% by rediscovering an
 inequality it was given. It forecasts nothing at all, since nothing about the target
 lies in the future.
@@ -99,19 +99,19 @@ documented somewhere.
 
 ## What it does differently
 
-| Concern | The standard construction | Here |
-| --- | --- | --- |
-| Target | `SMA10 > SMA60` at time *t* | forward return sign, or triple-barrier, at *t+h* |
-| Features | price levels, unbounded | dimensionless: log ratios, z-scores, bounded oscillators |
-| Scaling | `StandardScaler` on the full sample | rolling windows only; nothing fitted outside a fold |
-| Splitting | `train_test_split(shuffle=True)` | purged walk-forward keyed on label end times |
-| Tuning | searched once, best score reported | nested, searched inside each fold on training data only |
-| Model choice | nine families, compared on a leaked target | the same nine, compared on an honest one |
-| Execution | signal and fill on the same close | at least one bar of lag, enforced |
-| Costs | none | fees and slippage required, with retail-realistic defaults |
-| Equity | `returns.cumsum()` | `(1 + returns).cumprod()` |
-| Benchmark | a dummy classifier | buy-and-hold, plus the plain crossover rule |
-| Leakage | spotted by eye, sometimes | three automated checks in CI |
+| Concern      | The standard construction                  | Here                                                       |
+| ------------ | ------------------------------------------ | ---------------------------------------------------------- |
+| Target       | `SMA10 > SMA60` at time _t_                | forward return sign, or triple-barrier, at _t+h_           |
+| Features     | price levels, unbounded                    | dimensionless: log ratios, z-scores, bounded oscillators   |
+| Scaling      | `StandardScaler` on the full sample        | rolling windows only; nothing fitted outside a fold        |
+| Splitting    | `train_test_split(shuffle=True)`           | purged walk-forward keyed on label end times               |
+| Tuning       | searched once, best score reported         | nested, searched inside each fold on training data only    |
+| Model choice | nine families, compared on a leaked target | the same nine, compared on an honest one                   |
+| Execution    | signal and fill on the same close          | at least one bar of lag, enforced                          |
+| Costs        | none                                       | fees and slippage required, with retail-realistic defaults |
+| Equity       | `returns.cumsum()`                         | `(1 + returns).cumprod()`                                  |
+| Benchmark    | a dummy classifier                         | buy-and-hold, plus the plain crossover rule                |
+| Leakage      | spotted by eye, sometimes                  | three automated checks in CI                               |
 
 ## Start here
 
@@ -141,20 +141,20 @@ notebook's numbers, because the notebook pins its end date and is therefore repr
 `make demo` runs the same comparison against whatever data exists today, so its figures
 move as bars arrive.
 
-| Strategy | Sharpe | CAGR | Max DD | Trades | Accuracy | Log loss | Leak |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| buy_and_hold | 1.02 | 44.3% | −53.1% | 1 | n/a | n/a | n/a |
-| rf_leaky (the original construction) | 0.92 | 28.7% | −38.7% | 29 | 99.7% | 0.14 | fails |
-| gbm | 0.67 | 8.0% | −14.8% | 527 | 52.4% | 0.83 | passes |
-| naive_bayes | 0.64 | 9.6% | −21.1% | 286 | 52.3% | 1.07 | passes |
-| sma_crossover | 0.57 | 14.8% | −39.0% | 35 | 49.8% | n/a | passes |
-| logistic | 0.56 | 3.3% | −7.7% | 415 | 50.3% | 0.79 | passes |
-| cart | 0.52 | 5.0% | −14.7% | 120 | 51.6% | 0.82 | passes |
-| lda | 0.40 | 1.7% | −7.0% | 437 | 50.4% | 0.78 | passes |
-| rf_direction | 0.13 | 0.4% | −6.2% | 205 | 50.0% | 0.70 | passes |
-| adaboost | 0.06 | 0.1% | −4.1% | 204 | 49.7% | 0.70 | passes |
-| knn | 0.06 | 0.1% | −21.2% | 438 | 52.3% | 0.74 | passes |
-| mlp | −0.07 | −6.9% | −53.1% | 585 | 52.7% | 5.32 | passes |
+| Strategy                             | Sharpe | CAGR  | Max DD | Trades | Accuracy | Log loss | Leak   |
+| ------------------------------------ | ------ | ----- | ------ | ------ | -------- | -------- | ------ |
+| buy_and_hold                         | 1.02   | 44.3% | −53.1% | 1      | n/a      | n/a      | n/a    |
+| rf_leaky (the original construction) | 0.92   | 28.7% | −38.7% | 29     | 99.7%    | 0.14     | fails  |
+| gbm                                  | 0.67   | 8.0%  | −14.8% | 527    | 52.4%    | 0.83     | passes |
+| naive_bayes                          | 0.64   | 9.6%  | −21.1% | 286    | 52.3%    | 1.07     | passes |
+| sma_crossover                        | 0.57   | 14.8% | −39.0% | 35     | 49.8%    | n/a      | passes |
+| logistic                             | 0.56   | 3.3%  | −7.7%  | 415    | 50.3%    | 0.79     | passes |
+| cart                                 | 0.52   | 5.0%  | −14.7% | 120    | 51.6%    | 0.82     | passes |
+| lda                                  | 0.40   | 1.7%  | −7.0%  | 437    | 50.4%    | 0.78     | passes |
+| rf_direction                         | 0.13   | 0.4%  | −6.2%  | 205    | 50.0%    | 0.70     | passes |
+| adaboost                             | 0.06   | 0.1%  | −4.1%  | 204    | 49.7%    | 0.70     | passes |
+| knn                                  | 0.06   | 0.1%  | −21.2% | 438    | 52.3%    | 0.74     | passes |
+| mlp                                  | −0.07  | −6.9% | −53.1% | 585    | 52.7%    | 5.32     | passes |
 
 An uninformative forecast scores `ln(2)`, about 0.693, on log loss. Four things to read out
 of that table.
@@ -183,7 +183,7 @@ records which side of a threshold each forecast landed on.
 
 That row is also a cautionary tale about fitting, described in
 [the notebook](notebooks/01-leakage-audit.ipynb). An earlier version of this table had
-`mlp` at the *top* on 0.82 Sharpe and the best accuracy in the survey. That figure came
+`mlp` at the _top_ on 0.82 Sharpe and the best accuracy in the survey. That figure came
 from an optimiser which stopped because it hit its iteration cap rather than because it
 had converged, and it warned about that on every fold. Letting it converge moved it from
 best to last. Log loss had already flagged it while accuracy still looked fine, which is
@@ -223,17 +223,17 @@ model is reacting when it cannot be.
 ## Run the whole thing
 
 ```bash
-git clone https://github.com/<you>/crypto-signal-lab
+git clone https://github.com/lucas015/crypto-signal-lab
 cd crypto-signal-lab
 make hosts     # once, adds csl.local and api.csl.local to /etc/hosts (asks for sudo)
 make up        # builds and starts the stack
 ```
 
-| What | Where |
-| --- | --- |
-| Dashboard | http://csl.local:3200 |
-| API docs | http://api.csl.local:3200/docs |
-| No hosts entry yet | http://127.0.0.1:3200 |
+| What               | Where                          |
+| ------------------ | ------------------------------ |
+| Dashboard          | http://csl.local:3200          |
+| API docs           | http://api.csl.local:3200/docs |
+| No hosts entry yet | http://127.0.0.1:3200          |
 
 Nothing else on your machine needs stopping to run this. The stack publishes exactly one
 port, and if 3200 is taken you can move it without touching anything else:
@@ -371,7 +371,7 @@ Once, in the Vercel dashboard:
    on the free plan, so the repo does not have to be public.
 2. Set **Root Directory** to `web`. This is the step people miss, and without it the build
    fails because the repository root has no `package.json`. Note that the workflow's deploy
-   step then runs from the repository *root* rather than from `web`, because `vercel build`
+   step then runs from the repository _root_ rather than from `web`, because `vercel build`
    applies this setting itself and doing both gives an ENOENT naming a doubled `web/web`
    path.
 3. Leave the framework as the detected Next.js, and leave the build and output settings
@@ -389,11 +389,11 @@ Once, in the Vercel dashboard:
 
 Then add three secrets:
 
-| Secret | Where to find it |
-| --- | --- |
-| `VERCEL_TOKEN` | Vercel account settings, Tokens, create one. Scope it to the team that owns the project |
-| `VERCEL_ORG_ID` | Vercel project settings, General, or `.vercel/project.json` after `vercel link` |
-| `VERCEL_PROJECT_ID` | the same place |
+| Secret              | Where to find it                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| `VERCEL_TOKEN`      | Vercel account settings, Tokens, create one. Scope it to the team that owns the project |
+| `VERCEL_ORG_ID`     | Vercel project settings, General, or `.vercel/project.json` after `vercel link`         |
+| `VERCEL_PROJECT_ID` | the same place                                                                          |
 
 Only the token is a credential. The two IDs are addresses and are not sensitive.
 
@@ -413,11 +413,11 @@ secret that is absent and one it is not allowed to read.
 With those in place, [`.github/workflows/publish.yml`](.github/workflows/publish.yml)
 deploys on three triggers.
 
-| Trigger | When | Cost |
-| --- | --- | --- |
-| Push to `development` | touching `web/`, `core/` or the workflow itself | usually a couple of minutes |
-| Schedule | 00:20 UTC daily, twenty minutes after the bar closes | ten to fifteen minutes |
-| Manual | Actions, publish, Run workflow | either, depending on the cache |
+| Trigger               | When                                                 | Cost                           |
+| --------------------- | ---------------------------------------------------- | ------------------------------ |
+| Push to `development` | touching `web/`, `core/` or the workflow itself      | usually a couple of minutes    |
+| Schedule              | 00:20 UTC daily, twenty minutes after the bar closes | ten to fifteen minutes         |
+| Manual                | Actions, publish, Run workflow                       | either, depending on the cache |
 
 The push trigger is what Vercel's git integration used to do, and it has to live here now
 because the site cannot be built from source alone: the data has to be computed first. A
@@ -435,11 +435,11 @@ panel in the browser.
 
 ### Costs
 
-| | | |
-| --- | --- | --- |
-| GitHub Actions | 2,000 minutes a month on a private repository, unlimited on a public one | a daily job uses about 150 |
-| Vercel Hobby | static hosting, private repositories included | free |
-| Coinbase market data | public endpoints, no API key | free |
+|                      |                                                                          |                            |
+| -------------------- | ------------------------------------------------------------------------ | -------------------------- |
+| GitHub Actions       | 2,000 minutes a month on a private repository, unlimited on a public one | a daily job uses about 150 |
+| Vercel Hobby         | static hosting, private repositories included                            | free                       |
+| Coinbase market data | public endpoints, no API key                                             | free                       |
 
 ## Use
 
@@ -500,18 +500,18 @@ print(leaky.headline())        # the P&L that 99% "accuracy" actually buys
 
 All under `core/src/csl/`.
 
-| Module | Responsibility |
-| --- | --- |
-| `csl.features` | causal, scale-free indicators, via `build_features` |
-| `csl.labels` | forward-looking targets carrying `t_end`, the time each outcome is known |
-| `csl.cv` | `PurgedWalkForward` and `PurgedKFold`, purging and embargoing on `t_end` |
-| `csl.backtest` | vectorised backtester that knows about costs and execution lag |
-| `csl.metrics` | Sharpe, Sortino, Calmar, drawdown, turnover |
-| `csl.diagnostics` | `future_perturbation_test`, `truncation_test`, `leakage_report` |
-| `csl.tuning` | `GridSearch` and `BayesSearch`, scored on purged inner folds |
-| `csl.evaluate` | `walk_forward` and `compare_strategies`, the only scoring path |
-| `csl.strategies` | plugin registry and built-ins |
-| `csl.data` | Coinbase candles, Parquet cache, synthetic bars |
+| Module            | Responsibility                                                           |
+| ----------------- | ------------------------------------------------------------------------ |
+| `csl.features`    | causal, scale-free indicators, via `build_features`                      |
+| `csl.labels`      | forward-looking targets carrying `t_end`, the time each outcome is known |
+| `csl.cv`          | `PurgedWalkForward` and `PurgedKFold`, purging and embargoing on `t_end` |
+| `csl.backtest`    | vectorised backtester that knows about costs and execution lag           |
+| `csl.metrics`     | Sharpe, Sortino, Calmar, drawdown, turnover                              |
+| `csl.diagnostics` | `future_perturbation_test`, `truncation_test`, `leakage_report`          |
+| `csl.tuning`      | `GridSearch` and `BayesSearch`, scored on purged inner folds             |
+| `csl.evaluate`    | `walk_forward` and `compare_strategies`, the only scoring path           |
+| `csl.strategies`  | plugin registry and built-ins                                            |
+| `csl.data`        | Coinbase candles, Parquet cache, synthetic bars                          |
 
 ### Why `t_end` carries the weight
 
@@ -528,10 +528,10 @@ rather than a Series.
 from csl.diagnostics import future_perturbation_test, truncation_test, leakage_report
 ```
 
-`future_perturbation_test` rewrites every bar after *t*, rebuilds, and asserts that the
-features at *t* did not move. It catches `shift(-1)`, centred windows and `bfill`.
+`future_perturbation_test` rewrites every bar after _t_, rebuilds, and asserts that the
+features at _t_ did not move. It catches `shift(-1)`, centred windows and `bfill`.
 
-`truncation_test` recomputes on history truncated at *t* and asserts that row *t* is
+`truncation_test` recomputes on history truncated at _t_ and asserts that row _t_ is
 unchanged. This is the check that catches full-sample scalers and expanding statistics,
 and the property it enforces matters in production too: the value your model sees today
 has to equal the value your backtest sees for the same bar a year from now.
@@ -575,8 +575,8 @@ cost-aware, risk-adjusted return is.
 
 ## Provenance
 
-The starting point was the lecture notes for Module 7, Lesson 4 of *Machine Learning
-in Finance*, part of the MSc in Financial Engineering at WorldQuant University. That is
+The starting point was the lecture notes for Module 7, Lesson 4 of _Machine Learning
+in Finance_, part of the MSc in Financial Engineering at WorldQuant University. That is
 an attribution and nothing more. None of the course material is reproduced here, not the
 notes, not the notebooks, not the data, and none of it is redistributed in any form. It
 stays where it belongs, with the people who wrote it.
@@ -591,12 +591,12 @@ The techniques involved are long established and publicly documented, including
 moving-average crossovers, RSI, random forests, Bayesian hyperparameter optimisation,
 purged cross-validation and triple-barrier labelling. The primary sources are below.
 
-- Marcos López de Prado, *Advances in Financial Machine Learning*, Wiley 2018, on
+- Marcos López de Prado, _Advances in Financial Machine Learning_, Wiley 2018, on
   purging, embargo and triple-barrier labelling.
 - Snoek, Larochelle and Adams, "Practical Bayesian Optimization of Machine Learning
-  Algorithms", *NeurIPS* 25, 2012.
+  Algorithms", _NeurIPS_ 25, 2012.
 - Bergstra, Bardenet, Bengio and Kégl, "Algorithms for Hyper-parameter Optimization",
-  *NeurIPS* 24, 2011.
+  _NeurIPS_ 24, 2011.
 
 ## Data and attribution
 
