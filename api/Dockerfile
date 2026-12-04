@@ -7,7 +7,7 @@
 # INSTALL_DEV=true (the default, and what compose uses) adds pytest and ruff and
 # copies the test suites in, so `make test` and `make lint` can run in the container.
 # Pass INSTALL_DEV=false for a lean deployment image.
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 ARG INSTALL_DEV=true
 
